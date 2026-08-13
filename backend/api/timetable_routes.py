@@ -48,7 +48,9 @@ def _serialize_timetable(timetable, session_filter=None):
             'id': session.id,
             'day_of_week': session.day_of_week,
             'subject': session.subject.name if session.subject else None,
+            'subject_name': session.subject.name if session.subject else None,
             'subject_code': session.subject.code if session.subject else None,
+            'subject_display': (f"{session.subject.code} - {session.subject.name}" if session.subject and session.subject.code and session.subject.name else (session.subject.name if session.subject else None)),
             'department': session.subject.department.name if session.subject and session.subject.department else None,
             'department_id': session.subject.department_id if session.subject else None,
             'teacher': f"{session.teacher.user.first_name} {session.teacher.user.last_name}".strip()

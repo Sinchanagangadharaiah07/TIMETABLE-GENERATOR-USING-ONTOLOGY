@@ -166,3 +166,72 @@ def test_parser_detects_resource_sheets_and_builds_schedule_plan():
                 os.remove(path)
             except PermissionError:
                 pass
+
+
+def test_parser_detects_lab_subjects_by_type_and_uses_default_lab_room():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Subjects'
+    sheet.append(['Subject Code', 'Subject Name', 'Semester', 'Department', 'Credits', 'Theory Hours', 'Lab Hours', 'Tutorial Hours', 'Hours Per Week', 'Type', 'Category'])
+    sheet.append(['BCSL305', 'Data Structures Laboratory', 'Semester 3', 'CSE', '1', '0', '2', '0', '2', 'Lab', 'Core'])
+
+    with tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False) as handle:
+        path = handle.name
+
+    try:
+        workbook.save(path)
+        parsed = ExcelTableParser.parse_workbook(path)
+        subject = parsed['subjects'][0]
+        assert subject['name'] == 'Data Structures Laboratory'
+        assert subject['code'] == 'BCSL305'
+        assert subject['hours_per_week'] == '2'
+        assert subject['requires_lab'].lower() == 'lab'
+        assert any(room['room_type'] == 'lab' for room in parsed['rooms'])
+
+        plan = ExcelTableParser.build_schedule_plan(parsed)
+        assert plan['sessions']
+        assert all(session['duration_slots'] == 2 for session in plan['sessions'])
+        assert any(session['room'] and 'Lab' in session['room'] for session in plan['sessions'])
+    finally:
+        if os.path.exists(path):
+            try:
+                os.remove(path)
+            except PermissionError:
+                pass
+
+
+def test_parser_merges_duplicate_subject_entries_by_code_and_preserves_subject_names():
+    workbook = Workbook()
+    subjects_sheet = workbook.active
+    subjects_sheet.title = 'Subjects'
+    subjects_sheet.append([
+        'Subject_Code', 'Subject_Name', 'Semester', 'Department', 'Credits',
+        'Theory_Hours', 'Lab_Hours', 'Tutorial_Hours', 'Hours_Per_Week', 'Type', 'Category'
+    ])
+    subjects_sheet.append([
+        'BCS301', 'Mathematics for CSE', 'Semester 3', 'CSE', '4', '4', '0', '0', '4', 'Theory', 'Core'
+    ])
+
+    semester_sheet = workbook.create_sheet('Semester Subjects')
+    semester_sheet.append(['Semester', 'Subject_Code', 'Mandatory'])
+    semester_sheet.append(['3', 'BCS301', 'Yes'])
+
+    with tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False) as handle:
+        path = handle.name
+
+    try:
+        workbook.save(path)
+        parsed = ExcelTableParser.parse_workbook(path)
+        assert len(parsed['subjects']) == 1
+        assert parsed['subjects'][0]['code'] == 'BCS301'
+        assert parsed['subjects'][0]['name'] == 'Mathematics for CSE'
+
+        plan = parsed['schedule_plan']
+        assert plan['sessions']
+        assert all(session['subject_name'] == 'Mathematics for CSE' for session in plan['sessions'] if session['subject_code'] == 'BCS301')
+    finally:
+        if os.path.exists(path):
+            try:
+                os.remove(path)
+            except PermissionError:
+                pass

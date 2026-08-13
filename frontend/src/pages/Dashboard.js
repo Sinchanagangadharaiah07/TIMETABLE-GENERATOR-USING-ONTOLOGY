@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -33,7 +33,6 @@ import {
   FiLayers,
   FiLogOut,
   FiMoon,
-  FiSearch,
   FiSettings,
   FiSun,
   FiUploadCloud,
@@ -45,10 +44,6 @@ import {
   FiMail,
   FiPhone,
   FiTrendingUp,
-  FiCheckCircle,
-  FiClipboard,
-  FiFilter,
-  FiRefreshCw,
 } from 'react-icons/fi';
 
 import { apiFetch, clearAuth, getStoredUser } from '../lib/api';
@@ -137,7 +132,8 @@ const sessionCellKey = (session) => [
   session.day_of_week || '',
   session.start_time || '',
   session.end_time || '',
-  session.subject_id || session.subject_code || session.subject || '',
+  // Prefer a human-friendly subject name/display when available
+  session.subject_name || session.subject_display || session.subject || session.subject_code || session.subject_id || '',
   session.teacher_id || session.teacher || '',
   session.room || '',
 ].join('::');
@@ -246,16 +242,17 @@ const groupSessionsByDay = (sessions = []) => sortSessions(sessions).reduce((acc
 }, {});
 
 const groupSessionsBySubject = (sessions = []) => sortSessions(sessions).reduce((accumulator, session) => {
-  const key = session.subject_id || session.subject_code || session.subject || 'subject';
-  if (!accumulator[key]) {
-    accumulator[key] = {
-      id: key,
-      title: session.subject || session.subject_code || 'Lab Subject',
+  // Use subject_name/subject_display when available so UI shows readable names
+  const subjectKey = session.subject_id || session.subject_code || session.subject_name || session.subject_display || session.subject || 'subject';
+  if (!accumulator[subjectKey]) {
+    accumulator[subjectKey] = {
+      id: subjectKey,
+      title: session.subject_name || session.subject_display || session.subject || session.subject_code || 'Lab Subject',
       code: session.subject_code,
       sessions: [],
     };
   }
-  accumulator[key].sessions.push(session);
+  accumulator[subjectKey].sessions.push(session);
   return accumulator;
 }, {});
 
@@ -419,7 +416,6 @@ const Dashboard = () => {
   const [toastNotifications, setToastNotifications] = useState([]);
   const [exportStatus, setExportStatus] = useState('');
   const [exportError, setExportError] = useState('');
-  const [pastedCsv, setPastedCsv] = useState('');
   const [isDragActive, setIsDragActive] = useState(false);
   const [selectedWorkbookSheets, setSelectedWorkbookSheets] = useState([]);
   const [detectedWorkbookSheets, setDetectedWorkbookSheets] = useState([]);
@@ -1449,19 +1445,6 @@ const Dashboard = () => {
     await processCsvUpload(file, selectedSheets);
   };
 
-  const handlePastedCsvUpload = async (event) => {
-    event.preventDefault();
-    const trimmedCsv = pastedCsv.trim();
-    if (!trimmedCsv) {
-      setGlobalError('Paste timetable CSV rows before importing.');
-      return;
-    }
-
-    const csvFile = new File([trimmedCsv], 'typed-timetable.csv', { type: 'text/csv' });
-    await processCsvUpload(csvFile, []);
-    setPastedCsv('');
-  };
-
   const filteredSections = lookupOptions.sections.filter((section) => {
     const matchesSemester = !filters.sem || section.semester_id === filters.sem;
     const matchesDepartment = !filters.dept || (section.department_ids || []).includes(filters.dept);
@@ -1617,16 +1600,17 @@ const Dashboard = () => {
     ...labTimetable.map((session) => ({
       id: `lab-session-${session.id}`,
       type: 'Lab',
-      title: session.subject_code || session.subject || 'Lab',
+      // Prefer explicit subject name/display when available
+      title: session.subject_name || session.subject_display || session.subject || session.subject_code || 'Lab',
       subtitle: `${session.room || 'Lab'} | ${session.teacher || 'Teacher'}`,
       tab: 'lab',
       action: () => {
-        const nextFilters = { ...initialLabFilters, search: session.subject_code || session.subject || '' };
+        const nextFilters = { ...initialLabFilters, search: session.subject_name || session.subject_display || session.subject || session.subject_code || '' };
         setLabFilters(nextFilters);
         setActiveTab('lab');
         refreshLabTimetable(nextFilters);
       },
-      text: `${session.subject_code || ''} ${session.subject || ''} ${session.room || ''} ${session.teacher || ''}`,
+      text: `${session.subject_code || ''} ${session.subject_name || session.subject_display || session.subject || ''} ${session.room || ''} ${session.teacher || ''}`,
     })),
   ].filter((item) => item.text.toLowerCase().replace(/_/g, ' ').includes(globalSearchQuery)).slice(0, 8) : [];
 
@@ -3415,8 +3399,11 @@ const Dashboard = () => {
                       const session = (teacherTimetable.sessions || []).find((item) => (
                         item.day_of_week === day && item.start_time === slot.startTime
                       ));
-                      const subjectCode = session ? (session.subject_code || session.subject || '') : '';
-                      const subjectName = session && session.subject && session.subject !== subjectCode ? session.subject : '';
+                      const subjectCode = session ? (session.subject_code || '') : '';
+                      const subjectName = session ? (session.subject || '') : '';
+                      const subjectDisplay = subjectCode && subjectName
+                        ? `${subjectCode} - ${subjectName}`
+                        : subjectCode || subjectName || 'Subject TBD';
                       const lecturerName = session
                         ? ([session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD')
                         : '';
@@ -3425,8 +3412,7 @@ const Dashboard = () => {
                         <div key={`${day}-${slot.key}`} className="weekly-grid-cell">
                           {session ? (
                             <div className={`weekly-session-clean ${session.is_lab ? 'lab' : 'theory'}`}>
-                              <span className="slot-code">{subjectCode}</span>
-                              {subjectName ? <span className="slot-subject">{subjectName}</span> : null}
+                              <span className="slot-code">{subjectDisplay}</span>
                               <span className="slot-teacher">{lecturerName}</span>
                             </div>
                           ) : (

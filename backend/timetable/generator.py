@@ -13,7 +13,14 @@ from extensions import db
 from models.db_models import ClassSession, Department, Room, Section, Semester, Subject, Teacher, TimeSlot, Timetable
 from ontology.engine import OntologyEngine
 from constants import WEEKDAYS, MAX_SCHEDULING_ATTEMPTS, LAB_MIN_CONSECUTIVE_SLOTS, FitnessWeights
-from timetable.lab_scheduler import LabSessionBuilder, LabSchedulingRules, LabPlacementValidator, LabScheduler
+# NOTE: timetable.lab_scheduler (LabSessionBuilder / LabSchedulingRules /
+# LabPlacementValidator / LabScheduler) is a separate, fully-featured lab
+# scheduling module that duplicates the consecutive-slot logic implemented
+# inline below (_is_slot_conflicting / _is_room_available / _mark_assignment).
+# It was imported here but never called - removed as dead code. If you want
+# the more modular version, wire LabScheduler.schedule_lab_session() into
+# _try_build_plan()'s backtrack() instead of the inline checks, rather than
+# keeping both implementations around.
 
 logger = logging.getLogger(__name__)
 
@@ -297,13 +304,28 @@ class TimetableGenerator:
 
         for section in semester.sections or []:
             for subject in section.subjects or []:
+                # Determine weekly lecture hours: prefer explicit hours_per_week,
+                # otherwise derive from credits using the canonical mapping.
+                try:
+                    from constants import CREDITS_TO_WEEKLY_CLASSES
+                except Exception:
+                    CREDITS_TO_WEEKLY_CLASSES = {}
+                weekly_hours = None
+                if getattr(subject, 'hours_per_week', None):
+                    weekly_hours = int(getattr(subject, 'hours_per_week') or 0)
+                elif getattr(subject, 'credits', None):
+                    weekly_hours = int(CREDITS_TO_WEEKLY_CLASSES.get(int(getattr(subject, 'credits') or 0), 0))
+                if not weekly_hours or weekly_hours <= 0:
+                    # Fallback to 1 if nothing sensible is available
+                    weekly_hours = 1
                 teachers = [teacher for teacher in subject.teachers if teacher.department_id == subject.department_id]
                 if not teachers:
                     logger.warning('[CRT] No teacher found for subject=%s section=%s', subject.code, section.name)
                     continue
 
                 if subject.requires_lab:
-                    duration_slots = 2
+                    # Labs always occupy 2 consecutive slots
+                    duration_slots = LAB_MIN_CONSECUTIVE_SLOTS
                     ranked_teachers = self._rank_specialized_teachers(
                         teachers,
                         subject,
@@ -321,7 +343,7 @@ class TimetableGenerator:
                         teacher_week_load,
                         teacher_subjects_by_semester,
                     )
-                    session_count = max(1, math.ceil((subject.hours_per_week or duration_slots) / duration_slots))
+                    session_count = max(1, math.ceil(weekly_hours / duration_slots))
                     workload_hours = session_count * duration_slots
                     self._record_teacher_subject(primary_teacher, subject, semester.semester_number, workload_hours, teacher_week_load, teacher_subjects_by_semester)
                     self._record_teacher_subject(secondary_teacher, subject, semester.semester_number, workload_hours, teacher_week_load, teacher_subjects_by_semester)
@@ -346,8 +368,8 @@ class TimetableGenerator:
                             teacher_subjects_by_semester,
                         )
                         primary_subject_teacher[subject.id] = primary_teacher
-                    self._record_teacher_subject(primary_teacher, subject, semester.semester_number, int(subject.hours_per_week or 1), teacher_week_load, teacher_subjects_by_semester)
-                    for _ in range(max(1, int(subject.hours_per_week or 1))):
+                    self._record_teacher_subject(primary_teacher, subject, semester.semester_number, int(weekly_hours or 1), teacher_week_load, teacher_subjects_by_semester)
+                    for _ in range(max(1, int(weekly_hours or 1))):
                         sessions.append(ClassSession(
                             id=str(uuid.uuid4()),
                             subject_id=subject.id,
@@ -401,7 +423,12 @@ class TimetableGenerator:
             session = ordered_sessions[index]
             subject = Subject.query.get(session.subject_id)
             subject_name = getattr(subject, 'name', '') or 'Subject'
-            subject_hours = subject.hours_per_week if subject and hasattr(subject, 'hours_per_week') else 1
+            # FIX: use this session's own duration (1hr theory / 2hr lab), NOT the
+            # subject's total weekly hours. Using subject.hours_per_week here counted
+            # every single placed session as if it consumed the subject's ENTIRE
+            # weekly allotment, wildly inflating workload tracking, fitness scoring,
+            # conflict counting, and the "Duration" shown in placement logs.
+            subject_hours = getattr(session, 'duration_slots', 1) or 1
             room_candidates = [room for room in rooms if self._room_matches(session, room, subject)]
             if not room_candidates:
                 logger.warning('[CRT] No room candidates for subject=%s', subject_name)
@@ -510,7 +537,9 @@ class TimetableGenerator:
         # Check weekly workload constraint - teacher shouldn't exceed max_hours_per_week
         if teacher_week_load:
             current_teacher_load = teacher_week_load.get(teacher.id, 0)
-            subject_hours = subject.hours_per_week if hasattr(subject, 'hours_per_week') and subject.hours_per_week else 1
+            # FIX: use this session's own duration (1hr theory / 2hr lab), not the
+            # subject's total weekly hours - see matching fix in _is_slot_conflicting.
+            subject_hours = getattr(session, 'duration_slots', 1) or 1
             if current_teacher_load + subject_hours > teacher.max_hours_per_week:
                 logger.info('[CRT] Teacher weekly load exceeded for teacher=%s current=%d max=%d subject_hours=%d', 
                            teacher.id, current_teacher_load, teacher.max_hours_per_week, subject_hours)
@@ -561,16 +590,32 @@ class TimetableGenerator:
 
         # Check daily workload constraint for teacher
         # FIX: Use > instead of >= and add subject_hours before comparison (CRITICAL BUG FIX)
+        # FIX: use session.duration_slots (this session's own 1hr/2hr length), not
+        # subject.hours_per_week, so the daily-load pre-check matches what will
+        # actually be tracked in _track_workload for this specific placement.
+        session_hours = getattr(session, 'duration_slots', 1) or 1
+
         if teacher_daily_load and teacher:
             daily_key = (teacher.id, day)
             current_daily_load = teacher_daily_load.get(daily_key, 0)
-            subject = Subject.query.get(session.subject_id)
-            subject_hours = subject.hours_per_week if subject and hasattr(subject, 'hours_per_week') else 1
-            proposed_load = current_daily_load + subject_hours
+            proposed_load = current_daily_load + session_hours
             if proposed_load > teacher.max_hours_per_day:
                 logger.debug('[CRT] Teacher daily load limit exceeded for teacher=%s day=%s current=%d proposed=%d max=%d',
                            teacher.id, day, current_daily_load, proposed_load, teacher.max_hours_per_day)
                 return True
+
+            # FIX: secondary (lab co-)teacher's daily load was never checked here,
+            # only their weekly load was checked (in _passes_ontology_constraints).
+            # A secondary teacher could silently blow past max_hours_per_day.
+            if session.secondary_teacher_id:
+                secondary_daily_key = (session.secondary_teacher_id, day)
+                secondary_daily_load = teacher_daily_load.get(secondary_daily_key, 0)
+                secondary_teacher = Teacher.query.get(session.secondary_teacher_id)
+                if secondary_teacher and secondary_daily_load + session_hours > secondary_teacher.max_hours_per_day:
+                    logger.debug('[CRT] Secondary teacher daily load limit exceeded for teacher=%s day=%s current=%d proposed=%d max=%d',
+                               session.secondary_teacher_id, day, secondary_daily_load,
+                               secondary_daily_load + session_hours, secondary_teacher.max_hours_per_day)
+                    return True
 
         return (session.teacher_id, day, time_slot.id) in teacher_usage or (session.section_id, day, time_slot.id) in section_usage
 

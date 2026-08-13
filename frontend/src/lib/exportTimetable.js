@@ -18,7 +18,7 @@ const formatDateForFilename = (date) => new Date(date).toISOString().split('T')[
 
 const safeSheetName = (value, fallback) => {
   const cleaned = String(value || fallback || 'Sheet')
-    .replace(/[\\/*?:\[\]]/g, '-')
+    .replace(/[\\/*?:[\]]/g, '-')
     .slice(0, 31);
   return cleaned || fallback || 'Sheet';
 };
@@ -203,9 +203,6 @@ const createPdfDocument = (sections, metadata) => {
   const dateLabel = metadata.generatedOn || formatDateLabel(new Date());
   const title = `${metadata.institutionName || 'Institution'} Timetable`;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-
-  const headers = ['Day / Time'];
-  const maxColumns = sections.reduce((current, section) => Math.max(current, section.timelineColumns.length), 0);
 
   const pages = sections.map((section) => {
     const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} ${section.sectionName}`;

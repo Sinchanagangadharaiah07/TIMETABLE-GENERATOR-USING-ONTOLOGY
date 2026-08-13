@@ -242,6 +242,7 @@ class ClassSession(db.Model):
     timetable_id = db.Column(db.String(36), db.ForeignKey('timetables.id'))
     is_scheduled = db.Column(db.Boolean, default=False)
     duration_slots = db.Column(db.Integer, default=1)
+    batch = db.Column(db.String(10))  # e.g. A1/A2/B1/B2, carried through from the uploaded Batch column
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships

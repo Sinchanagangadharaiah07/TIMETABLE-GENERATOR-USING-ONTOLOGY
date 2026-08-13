@@ -190,6 +190,19 @@ def ensure_lightweight_schema_updates():
                 except Exception as e:
                     logger.error(f"Failed to add secondary_teacher_id column: {e}")
 
+        if 'batch' not in class_session_columns:
+            logger.warning("Missing batch column in class_sessions table. Please run database migrations.")
+            if db.engine.dialect.name == 'sqlite':
+                try:
+                    db.session.execute(text(
+                        'ALTER TABLE class_sessions ADD COLUMN batch VARCHAR(10)'
+                    ))
+                    db.session.commit()
+                    logger.info("Added batch column to class_sessions table")
+                except Exception as e:
+                    db.session.rollback()
+                    logger.error(f"Failed to add batch column: {e}")
+
 def register_error_handlers(app):
     """Register global error handlers"""
     

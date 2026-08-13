@@ -100,15 +100,36 @@ class ExcelTableParser:
         'faculty_email': 'teacher_email',
         'college_email': 'teacher_email',
         'email': 'teacher_email',
-        'weekly_hours': 'weekly_hours',
+        # NOTE: 'hours_per_week' is the canonical key everywhere downstream (it matches
+        # the Subject.hours_per_week DB column and the key _extract_subject_rows / the
+        # scheduler read). Previously 'weekly_hours', 'credits' and 'hours' were aliased
+        # to a DIFFERENT canonical key ('weekly_hours') that nothing ever looked up, so
+        # "Credits" / "Weekly Workload" columns were silently dropped and every subject
+        # fell back to a single default class. All workload-style headers now resolve to
+        # the same canonical key so the real value survives the import.
+        'weekly_hours': 'hours_per_week',
+        'weekly_workload': 'hours_per_week',
+        'workload': 'hours_per_week',
         'hours_per_week': 'hours_per_week',
         'hours_week': 'hours_per_week',
-        'credits': 'weekly_hours',
-        'hours': 'weekly_hours',
+        'credits': 'credits',
+        'credit': 'credits',
+        'hours': 'hours_per_week',
         'lab': 'requires_lab',
         'has_lab': 'requires_lab',
         'requires_lab': 'requires_lab',
         'practical': 'requires_lab',
+        'theory_lab': 'requires_lab',
+        'theorylab': 'requires_lab',
+        'type_theory_lab': 'requires_lab',
+        'subject_type': 'requires_lab',
+        'lab_hours': 'lab_hours',
+        'theory_hours': 'theory_hours',
+        'tutorial_hours': 'tutorial_hours',
+        'tutorial': 'tutorial_hours',
+        'batch': 'batch',
+        'student_batch': 'batch',
+        'lab_batch': 'batch',
         'room_number': 'room_number',
         'room_id': 'room_id',
         'capacity': 'capacity',
@@ -207,6 +228,8 @@ class ExcelTableParser:
         if not parsed['time_slots']:
             parsed['time_slots'] = cls._default_time_slots()
         if not parsed['rooms']:
+            if any(str(subject.get('requires_lab') or '').lower() in {'true', '1', 'yes', 'lab', 'practical'} for subject in parsed['subjects']):
+                parsed['rooms'].append({'room_number': 'Lab101', 'capacity': 30, 'room_type': 'lab'})
             parsed['rooms'].append({'room_number': '101', 'capacity': 60, 'room_type': 'lecture'})
 
         schedule_plan = cls.build_schedule_plan(parsed)
@@ -268,6 +291,12 @@ class ExcelTableParser:
         teacher_pool = [teacher for teacher in teachers if teacher.get('name')]
         lecture_rooms = [room for room in rooms if str(room.get('room_type', 'lecture')).lower() != 'lab']
         lab_rooms = [room for room in rooms if str(room.get('room_type', 'lecture')).lower() == 'lab']
+        # Ordered by slot_order (falling back to declaration order) so "consecutive"
+        # below means truly adjacent teaching slots, not just adjacent list entries.
+        ordered_time_slots = sorted(
+            time_slots, key=lambda slot: cls._safe_int(slot.get('slot_order'), default=time_slots.index(slot))
+        )
+        consecutive_pairs = cls._consecutive_slot_pairs(ordered_time_slots)
         days = cls.DAYS
         occupied_slots = set()
         session_index = 0
@@ -275,6 +304,7 @@ class ExcelTableParser:
         for section_index, section in enumerate(sections):
             section_name = section.get('name') or 'A'
             section_department = section.get('department') or (departments[0].get('name') if departments else 'CSE')
+            section_batch = section.get('batch') or ''
             for subject_index, subject in enumerate(subjects):
                 subject_department = subject.get('department') or section_department
                 if subject_department and section_department.lower() != subject_department.lower():
@@ -287,28 +317,92 @@ class ExcelTableParser:
                     teacher_pool[(section_index + subject_index) % len(teacher_pool)].get('name')
                     if teacher_pool else cls.PLACEHOLDERS['teacher']
                 )
-                room_type = 'lab' if str(subject.get('requires_lab') or '').lower() in {'true', '1', 'yes', 'lab'} else 'lecture'
-                room_candidates = lab_rooms if room_type == 'lab' else lecture_rooms or rooms
-                if not room_candidates:
-                    room_candidates = rooms
-                required_hours = max(1, int(float(subject.get('hours_per_week') or 1)))
-                for _ in range(required_hours):
-                    day, slot, room_name = cls._next_available_slot(
-                        days, time_slots, room_candidates, teacher_name, section_name,
-                        section_department, section.get('semester'), session_index, occupied_slots,
-                    )
-                    session_index += 1
-                    sessions.append({
-                        'department': section_department,
-                        'semester': str(section.get('semester') or departments[0].get('code') or '3'),
-                        'section': section_name,
-                        'teacher': teacher_name,
-                        'subject': subject.get('name') or subject.get('code') or 'Subject',
-                        'room': room_name,
-                        'day': day,
-                        'start_time': slot['start_time'],
-                        'end_time': slot['end_time'],
-                    })
+                subject_code = subject.get('code') or ''
+                subject_name = subject.get('name') or subject_code or 'Subject'
+                subject_display = cls._combine_subject_display(subject_code, subject_name)
+                batch = subject.get('batch') or section_batch
+                is_lab = str(subject.get('requires_lab') or '').lower() in {'true', '1', 'yes', 'lab', 'practical'}
+
+                # Every required class must be allocated: total weekly hours come from
+                # credits/weekly workload, never a single default class.
+                required_hours = max(1, cls._safe_int(subject.get('hours_per_week'), default=1))
+
+                if is_lab:
+                    room_candidates = lab_rooms
+                    if not room_candidates:
+                        errors.append(
+                            f"Cannot schedule lab '{subject_display}' for section {section_name}: "
+                            'no laboratory room is configured for this institution.'
+                        )
+                        continue
+                    if not consecutive_pairs:
+                        errors.append(
+                            f"Cannot schedule lab '{subject_display}' for section {section_name}: "
+                            'no two consecutive time slots are available (labs must run 2 consecutive hours).'
+                        )
+                        continue
+                    # Every lab is exactly 2 consecutive hours; a 4-hour lab becomes two
+                    # separate 2-hour sessions rather than one merged block.
+                    lab_session_count = -(-required_hours // 2)  # ceil division
+                    if required_hours % 2:
+                        warnings.append(
+                            f"Lab '{subject_display}' has an odd weekly workload ({required_hours}h); "
+                            f'scheduled as {lab_session_count} two-hour session(s) instead.'
+                        )
+                    for _ in range(lab_session_count):
+                        placement = cls._next_available_lab_slot(
+                            days, consecutive_pairs, room_candidates, teacher_name, section_name,
+                            section_department, section.get('semester'), session_index, occupied_slots,
+                        )
+                        session_index += 1
+                        if placement is None:
+                            warnings.append(
+                                f"Could not place a 2-hour lab session for '{subject_display}' "
+                                f'({section_name}): every teacher/room/section combination for a '
+                                'consecutive slot pair was already occupied this week.'
+                            )
+                            continue
+                        day, first_slot, second_slot, room_name = placement
+                        sessions.append({
+                            'department': section_department,
+                            'semester': str(section.get('semester') or departments[0].get('code') or '3'),
+                            'section': section_name,
+                            'batch': batch,
+                            'teacher': teacher_name,
+                            'subject': subject_name,
+                            'subject_code': subject_code,
+                            'subject_name': subject_name,
+                            'subject_display': subject_display,
+                            'room': room_name,
+                            'day': day,
+                            'start_time': first_slot['start_time'],
+                            'end_time': second_slot['end_time'],
+                            'duration_slots': 2,
+                        })
+                else:
+                    room_candidates = lecture_rooms or rooms
+                    for _ in range(required_hours):
+                        day, slot, room_name = cls._next_available_slot(
+                            days, ordered_time_slots, room_candidates, teacher_name, section_name,
+                            section_department, section.get('semester'), session_index, occupied_slots,
+                        )
+                        session_index += 1
+                        sessions.append({
+                            'department': section_department,
+                            'semester': str(section.get('semester') or departments[0].get('code') or '3'),
+                            'section': section_name,
+                            'batch': batch,
+                            'teacher': teacher_name,
+                            'subject': subject_name,
+                            'subject_code': subject_code,
+                            'subject_name': subject_name,
+                            'subject_display': subject_display,
+                            'room': room_name,
+                            'day': day,
+                            'start_time': slot['start_time'],
+                            'end_time': slot['end_time'],
+                            'duration_slots': 1,
+                        })
 
         return {
             'sessions': sessions,
@@ -316,6 +410,24 @@ class ExcelTableParser:
             'warnings': warnings,
             'summary': {'total_sessions': len(sessions)},
         }
+
+    @staticmethod
+    def _safe_int(value, default: int) -> int:
+        try:
+            if value in (None, ''):
+                return default
+            return int(float(value))
+        except (TypeError, ValueError):
+            return default
+
+    @staticmethod
+    def _consecutive_slot_pairs(ordered_time_slots: List[Dict[str, str]]) -> List[tuple]:
+        """Pairs of back-to-back slots with no gap (e.g. lunch/short break) between them."""
+        pairs = []
+        for first, second in zip(ordered_time_slots, ordered_time_slots[1:]):
+            if first.get('end_time') and first.get('end_time') == second.get('start_time'):
+                pairs.append((first, second))
+        return pairs
 
     @classmethod
     def _next_available_slot(cls, days, time_slots, rooms, teacher_name, section_name, department, semester, start_index, occupied):
@@ -338,6 +450,33 @@ class ExcelTableParser:
         # The importer performs a final conflict-resolution pass; this fallback keeps large datasets importable.
         slot = time_slots[start_index % len(time_slots)]
         return days[start_index % len(days)], slot, room_choices[start_index % len(room_choices)].get('room_number')
+
+    @classmethod
+    def _next_available_lab_slot(cls, days, consecutive_pairs, rooms, teacher_name, section_name, department, semester, start_index, occupied):
+        """Find a free teacher/room/section combination across BOTH hours of a consecutive
+        slot pair. Returns None (instead of guessing) when no such combination exists, so
+        the caller can report why the lab could not be placed rather than silently dropping
+        it or splitting it across a single, non-consecutive hour."""
+        room_choices = rooms or [{'room_number': cls.PLACEHOLDERS['room']}]
+        total_combinations = len(days) * len(consecutive_pairs) * len(room_choices)
+        for offset in range(total_combinations):
+            position = start_index + offset
+            day = days[position % len(days)]
+            first_slot, second_slot = consecutive_pairs[(position // len(days)) % len(consecutive_pairs)]
+            room = room_choices[(position // (len(days) * len(consecutive_pairs))) % len(room_choices)].get('room_number')
+            slot_keys = (
+                (day, first_slot['start_time'], first_slot['end_time']),
+                (day, second_slot['start_time'], second_slot['end_time']),
+            )
+            keys = set()
+            for slot_key in slot_keys:
+                keys.add(('teacher', teacher_name.lower(), *slot_key))
+                keys.add(('room', str(room).lower(), *slot_key))
+                keys.add(('section', department.lower(), str(semester or '').lower(), section_name.lower(), *slot_key))
+            if not occupied.intersection(keys):
+                occupied.update(keys)
+                return day, first_slot, second_slot, room
+        return None
 
     @classmethod
     def _is_teacher_subject_mapping_sheet(cls, rows: List[List[str]], sheet_name: str) -> bool:
@@ -376,6 +515,30 @@ class ExcelTableParser:
             subject_code = mapping.get('subject_code', '').strip().lower()
             if teacher and subject_code and subject_code not in subject_teacher:
                 subject_teacher[subject_code] = teacher
+
+        unique_subjects = []
+        merged_subjects: Dict[str, Dict[str, str]] = {}
+        for subject in parsed.get('subjects', []):
+            code_key = (subject.get('code') or '').strip().lower()
+            if not code_key:
+                unique_subjects.append(subject)
+                continue
+
+            existing = merged_subjects.get(code_key)
+            if existing is None:
+                merged_subjects[code_key] = subject
+                unique_subjects.append(subject)
+                continue
+
+            if subject.get('name') and not existing.get('name'):
+                existing.update(subject)
+            else:
+                for field in ('department', 'semester', 'hours_per_week', 'requires_lab', 'batch', 'teacher'):
+                    if not existing.get(field) and subject.get(field):
+                        existing[field] = subject.get(field)
+
+        parsed['subjects'] = unique_subjects
+
         for subject in parsed.get('subjects', []):
             subject['name'] = subject.get('name') or subject.get('code')
             subject['teacher'] = subject.get('teacher') or subject_teacher.get(subject.get('code', '').strip().lower(), '')
@@ -428,10 +591,11 @@ class ExcelTableParser:
     def _sheet_values(cls, worksheet) -> List[List[str]]:
         values: List[List[str]] = []
         rows = list(worksheet.iter_rows(values_only=False))
+        # Preserve row positions and blank lines so importers can report
+        # exact line numbers and handle empty/placeholder rows explicitly.
         for row in rows:
             cleaned = [cls._clean_cell(cell.value) for cell in row]
-            if any(cleaned):
-                values.append(cleaned)
+            values.append(cleaned)
         return values
 
     @staticmethod
@@ -503,20 +667,37 @@ class ExcelTableParser:
 
     @classmethod
     def _extract_subject_rows(cls, rows: List[List[str]]) -> List[Dict[str, str]]:
-        header_map = cls._find_header_map(rows, {'subject', 'code', 'department', 'semester', 'hours_per_week', 'requires_lab'})
+        header_map = cls._find_header_map(
+            rows,
+            {'subject', 'code', 'department', 'semester', 'hours_per_week', 'requires_lab', 'room_type', 'batch'},
+        )
         if not header_map:
             return []
         output: List[Dict[str, str]] = []
         for row in rows[header_map['header_index'] + 1:]:
             if not any(cell.strip() for cell in row):
                 continue
+            hours_per_week = cls._get_value(row, header_map, 'hours_per_week')
+            if not hours_per_week:
+                theory_hours = cls._safe_int(cls._get_value(row, header_map, 'theory_hours'), default=0)
+                lab_hours = cls._safe_int(cls._get_value(row, header_map, 'lab_hours'), default=0)
+                tutorial_hours = cls._safe_int(cls._get_value(row, header_map, 'tutorial_hours'), default=0)
+                total_hours = theory_hours + lab_hours + tutorial_hours
+                if total_hours:
+                    hours_per_week = str(total_hours)
+            if not hours_per_week:
+                credits = cls._safe_int(cls._get_value(row, header_map, 'credits'), default=0)
+                if credits:
+                    hours_per_week = str(credits)
+
             subject = {
                 'name': cls._get_value(row, header_map, 'subject', 'name'),
                 'code': cls._get_value(row, header_map, 'code'),
                 'department': cls._get_value(row, header_map, 'department'),
-                'semester': cls._get_value(row, header_map, 'semester'),
-                'hours_per_week': cls._get_value(row, header_map, 'hours_per_week'),
-                'requires_lab': cls._get_value(row, header_map, 'requires_lab'),
+                'semester': cls._normalize_semester(cls._get_value(row, header_map, 'semester')),
+                'hours_per_week': hours_per_week,
+                'requires_lab': cls._get_value(row, header_map, 'requires_lab', 'room_type'),
+                'batch': cls._get_value(row, header_map, 'batch'),
             }
             subject['semester'] = subject['semester'] or cls._infer_subject_semester(subject)
             output.append(subject)
@@ -560,7 +741,7 @@ class ExcelTableParser:
                 continue
             output.append({
                 'name': cls._get_value(row, header_map, 'section', 'name'),
-                'semester': cls._get_value(row, header_map, 'semester'),
+                'semester': cls._normalize_semester(cls._get_value(row, header_map, 'semester')),
                 'department': cls._get_value(row, header_map, 'department'),
             })
         return output
@@ -599,25 +780,62 @@ class ExcelTableParser:
 
     @classmethod
     def _extract_schedule_rows(cls, rows: List[List[str]]) -> List[Dict[str, str]]:
-        header_map = cls._find_header_map(rows, {'department', 'semester', 'section', 'teacher', 'subject', 'room', 'day', 'start_time', 'end_time'})
+        header_map = cls._find_header_map(
+            rows,
+            {'department', 'semester', 'section', 'teacher', 'subject', 'code', 'room', 'day',
+             'start_time', 'end_time', 'batch'},
+        )
         if not header_map:
             return []
         output: List[Dict[str, str]] = []
         for row in rows[header_map['header_index'] + 1:]:
             if not any(cell.strip() for cell in row):
                 continue
+            subject_name = cls._get_value(row, header_map, 'subject')
+            subject_code = cls._get_value(row, header_map, 'code')
             output.append({
                 'department': cls._get_value(row, header_map, 'department'),
                 'semester': cls._get_value(row, header_map, 'semester'),
                 'section': cls._get_value(row, header_map, 'section'),
                 'teacher': cls._get_value(row, header_map, 'teacher'),
-                'subject': cls._get_value(row, header_map, 'subject'),
+                # 'subject' keeps its original meaning (whatever the importer already
+                # expects there) so existing consumers don't break; the code/name are
+                # additionally exposed as their own fields, and as a combined display
+                # value, so nothing is lost even if a downstream consumer only reads
+                # one of the three.
+                'subject': subject_name or subject_code,
+                'subject_code': subject_code,
+                'subject_name': subject_name,
+                'subject_display': cls._combine_subject_display(subject_code, subject_name),
+                'batch': cls._get_value(row, header_map, 'batch'),
                 'room': cls._get_value(row, header_map, 'room'),
                 'day': cls._get_value(row, header_map, 'day'),
                 'start_time': cls._get_value(row, header_map, 'start_time'),
                 'end_time': cls._get_value(row, header_map, 'end_time'),
             })
         return output
+
+    @staticmethod
+    def _normalize_semester(value: str) -> str:
+        if not value:
+            return ''
+        normalized = str(value).strip().lower()
+        if normalized.startswith('semester'):
+            digits = ''.join(ch for ch in normalized if ch.isdigit())
+            return digits
+        if normalized.startswith('sem'):
+            digits = ''.join(ch for ch in normalized if ch.isdigit())
+            return digits
+        return normalized
+
+    @staticmethod
+    def _combine_subject_display(code: str, name: str) -> str:
+        """Build the 'CODE - Name' label used for timetable cells, Excel and PDF exports."""
+        code = (code or '').strip()
+        name = (name or '').strip()
+        if code and name:
+            return f'{code} - {name}'
+        return name or code
 
     @classmethod
     def _find_header_map(cls, rows: List[List[str]], candidates: set) -> Dict[str, object]:
@@ -628,7 +846,7 @@ class ExcelTableParser:
             header_map = {}
             for column_index, cell in enumerate(normalized):
                 canonical = cls.COLUMN_ALIASES.get(cell, cell)
-                if canonical in candidates:
+                if canonical in candidates and canonical not in header_map:
                     header_map[canonical] = column_index
             if header_map:
                 return {'header_index': index, **header_map}

@@ -1,3 +1,5 @@
+import hashlib
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt, jwt_required
 from datetime import datetime, timedelta
@@ -21,12 +23,20 @@ def _serialize_lab_session(session):
             datetime.combine(datetime.min, end_time) - datetime.combine(datetime.min, start_time)
         ).seconds // 60
         end_time = (datetime.combine(datetime.min, start_time) + timedelta(minutes=slot_minutes * duration_slots)).time()
+    subject_name = session.subject.name if session.subject else None
+    subject_code = session.subject.code if session.subject else None
     return {
         'id': session.id,
         'day_of_week': session.day_of_week,
-        'subject': session.subject.name if session.subject else None,
+        'subject': subject_name,
         'subject_id': session.subject_id,
-        'subject_code': session.subject.code if session.subject else None,
+        'subject_code': subject_code,
+        # 'CODE - Name' label the frontend cell, Excel export, and PDF export should
+        # display instead of the code alone.
+        'subject_display': (
+            f'{subject_code} - {subject_name}' if subject_code and subject_name
+            else (subject_name or subject_code)
+        ),
         'semester': session.section.semester.name if session.section and session.section.semester else None,
         'semester_id': session.section.semester_id if session.section else None,
         'semester_number': session.section.semester.semester_number if session.section and session.section.semester else None,
@@ -53,13 +63,23 @@ def _serialize_lab_session(session):
 
 
 def _batch_label(session):
+    # The real batch, if the import populated it, always wins.
+    stored_batch = (getattr(session, 'batch', None) or '').strip().upper()
+    if stored_batch:
+        return stored_batch
     section_name = (session.section.name if session.section else '') or ''
     upper_name = section_name.upper()
     for label in ('A1', 'A2', 'B1', 'B2'):
         if label in upper_name:
             return label
+    # Last resort only: no batch was imported and the section name doesn't encode one.
+    # Falls back to a *deterministic* label (md5, not Python's randomized hash()) so the
+    # same session always reports the same batch across restarts, but this is a guess -
+    # it should rarely trigger once uploads populate ClassSession.batch.
     labels = ('A1', 'A2', 'B1', 'B2')
-    return labels[abs(hash(session.id or section_name)) % len(labels)]
+    fallback_key = str(session.id or section_name).encode('utf-8')
+    digest = int(hashlib.md5(fallback_key).hexdigest(), 16)
+    return labels[digest % len(labels)]
 
 
 def _analytics(sessions):
