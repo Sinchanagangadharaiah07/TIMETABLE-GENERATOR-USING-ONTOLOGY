@@ -53,6 +53,8 @@ import DownloadTimetable from '../components/DownloadTimetable';
 import NotificationCenter from '../components/NotificationCenter';
 import UserDetailsModal from '../components/UserDetailsModal';
 import RoomDetailsModal from '../components/RoomDetailsModal';
+import MLModelManagement from '../components/MLModelManagement';
+import ReportsDashboard from '../components/ReportsDashboard';
 import '../styles/dashboard.css';
 
 const initialStats = {
@@ -411,6 +413,10 @@ const Dashboard = () => {
   const [theme, setTheme] = useState('light');
   const [now, setNow] = useState(new Date());
   const [uploadStatus, setUploadStatus] = useState('');
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadPhase, setUploadPhase] = useState('');
+  const [uploadDetails, setUploadDetails] = useState(null);
+  const [uploadErrors, setUploadErrors] = useState([]);
   const [userUploadStatus, setUserUploadStatus] = useState('');
   const [userUploadErrors, setUserUploadErrors] = useState([]);
   const [toastNotifications, setToastNotifications] = useState([]);
@@ -439,7 +445,6 @@ const Dashboard = () => {
     exportExcel: false,
     exportPdf: false,
   });
-
   const exportDisabled = !timetables.length;
 
   const sanitizeForFilename = (value) => String(value || '').replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').slice(0, 40) || 'item';
@@ -1388,21 +1393,43 @@ const Dashboard = () => {
     }
 
     setLoading((previous) => ({ ...previous, upload: true }));
+    setUploadFileName(file.name);
+    setUploadPhase('Uploading and validating workbook…');
+    setUploadDetails(null);
+    setUploadErrors([]);
     setUploadStatus('');
     setGlobalError('');
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      if (file.name.toLowerCase().endsWith('.xlsx') || file.name.toLowerCase().endsWith('.xlsm')) {
-        if (workbookSheets.length > 0) {
+      const uploadWorkbook = (confirmOverwrite = false) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        if (/\.(xlsx|xlsm|xls)$/i.test(file.name) && workbookSheets.length > 0) {
           workbookSheets.forEach((sheet) => formData.append('selected_sheets', sheet));
         }
+        if (confirmOverwrite) {
+          formData.append('confirm_overwrite', 'true');
+        }
+        return apiFetch('/api/resource/upload-csv', {
+          method: 'POST',
+          body: formData,
+        });
+      };
+      let response;
+      try {
+        response = await uploadWorkbook();
+      } catch (error) {
+        const payload = error.payload && typeof error.payload === 'object' ? error.payload : {};
+        if (error.status !== 409 || !payload.confirmation_required) {
+          throw error;
+        }
+        if (!window.confirm(payload.error)) {
+          setUploadPhase('Import cancelled');
+          setUploadStatus('No data was changed.');
+          return;
+        }
+        response = await uploadWorkbook(true);
       }
-      const response = await apiFetch('/api/resource/upload-csv', {
-        method: 'POST',
-        body: formData,
-      });
       const nextFilters = {
         dept: '',
         sem: '',
@@ -1416,6 +1443,12 @@ const Dashboard = () => {
         setDetectedWorkbookSheets([]);
         setSelectedWorkbookSheets([]);
       }
+      setUploadDetails({
+        file_name: response?.file_name || file.name,
+        detected_sheets: response?.detected_sheets || [],
+        worksheet_counts: response?.worksheet_counts || [],
+      });
+      setUploadPhase('Import completed');
       setUploadStatus(response?.message || 'Timetable generated successfully');
       addNotification({
         title: 'Import completed',
@@ -1428,9 +1461,26 @@ const Dashboard = () => {
         refreshUsers(),
         refreshTimetables(nextFilters),
       ]);
-      setActiveTab('timetable');
+      setActiveTab(response?.resource_counts ? 'upload' : 'timetable');
     } catch (error) {
-      handleApiError(error);
+      const payload = error.payload && typeof error.payload === 'object' ? error.payload : {};
+      const isHtmlNotFound = error.status === 404
+        && typeof error.payload === 'string'
+        && /<!doctype|<html/i.test(error.payload);
+      const message = payload.error
+        || (isHtmlNotFound
+          ? 'The upload API returned 404. Confirm Flask is running at the configured backend URL and that /api/resource/upload-csv is registered.'
+          : error.message || 'The workbook could not be imported.');
+      setUploadPhase(payload.errors?.length ? 'Validation failed' : 'Import failed');
+      setUploadErrors(Array.isArray(payload.errors) ? payload.errors : []);
+      setUploadDetails({
+        file_name: payload.file_name || file.name,
+        detected_sheets: payload.detected_sheets || [],
+        worksheet_counts: payload.worksheet_counts || [],
+      });
+      setDetectedWorkbookSheets(payload.detected_sheets || []);
+      setSelectedWorkbookSheets(payload.detected_sheets || []);
+      handleApiError({ ...error, message });
     } finally {
       setLoading((previous) => ({ ...previous, upload: false }));
       if (fileInputRef.current) {
@@ -1667,6 +1717,8 @@ const Dashboard = () => {
     { id: 'resources', label: 'Resources', icon: FiLayers },
     { id: 'users', label: 'Users', roles: ['admin', 'teacher'], icon: FiUsers },
     { id: 'upload', label: 'Upload CSV', adminOnly: true, icon: FiUploadCloud },
+    { id: 'ml', label: 'ML Model', adminOnly: true, icon: FiActivity },
+    { id: 'reports', label: 'Reports', adminOnly: true, icon: FiFileText },
   ].filter((item) => {
     if (item.roles) {
       return item.roles.includes(user?.role);
@@ -1689,12 +1741,6 @@ const Dashboard = () => {
   const usedLabCount = detectedLabRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.name)).length;
   const scheduledSectionIds = new Set(allSessions.map((session) => session.section_id || session.section).filter(Boolean));
   const completionRate = totalSections > 0 ? Math.round((scheduledSectionIds.size / totalSections) * 100) : 0;
-  const fallbackDepartmentData = [
-    { name: 'CSE', generated: 12, scheduled: 42, pending: 4 },
-    { name: 'ECE', generated: 9, scheduled: 35, pending: 6 },
-    { name: 'ME', generated: 7, scheduled: 28, pending: 5 },
-    { name: 'Civil', generated: 6, scheduled: 24, pending: 3 },
-  ];
   const realDepartmentData = lookupOptions.departments.map((department, index) => {
     const scheduleCount = timetables.filter((timetable) => (
       timetable.department_id === department.id
@@ -1708,13 +1754,7 @@ const Dashboard = () => {
     )).length;
     return { name: department.code || department.name || `Department ${index + 1}`, generated: scheduleCount, scheduled: sessions, pending: Math.max(0, 6 - scheduleCount) };
   }).filter((department) => department.generated > 0).slice(0, 6);
-  const departmentChartData = realDepartmentData.length ? realDepartmentData : fallbackDepartmentData;
-  const fallbackSubjectData = [
-    { name: 'Algorithms', sessions: 28 },
-    { name: 'Databases', sessions: 24 },
-    { name: 'Networks', sessions: 20 },
-    { name: 'Mathematics', sessions: 18 },
-  ];
+  const departmentChartData = realDepartmentData;
   const realSubjectDistributionData = allTeacherSubjects.map((subject) => ({
     name: subject.code || subject.name || 'Subject',
     sessions: allSessions.filter((session) => (
@@ -1723,11 +1763,7 @@ const Dashboard = () => {
       || session.subject === subject.name
     )).length,
   })).filter((subject) => subject.sessions > 0).sort((a, b) => b.sessions - a.sessions).slice(0, 6);
-  const subjectDistributionData = realSubjectDistributionData.length ? realSubjectDistributionData : fallbackSubjectData;
-  const fallbackTeacherWorkloadData = [
-    { name: 'A. Sharma', sessions: 18 }, { name: 'R. Patel', sessions: 15 },
-    { name: 'S. Iyer', sessions: 13 }, { name: 'P. Kumar', sessions: 11 },
-  ];
+  const subjectDistributionData = realSubjectDistributionData;
   const realTeacherWorkloadData = teachers.map((teacher) => ({
     name: teacher.full_name || `${teacher.first_name || ''} ${teacher.last_name || ''}`.trim() || 'Teacher',
     sessions: allSessions.filter((session) => (
@@ -1736,23 +1772,19 @@ const Dashboard = () => {
       || session.teacher === teacher.full_name
     )).length,
   })).filter((teacher) => teacher.sessions > 0).sort((a, b) => b.sessions - a.sessions).slice(0, 6);
-  const teacherWorkloadData = realTeacherWorkloadData.length ? realTeacherWorkloadData : fallbackTeacherWorkloadData;
+  const teacherWorkloadData = realTeacherWorkloadData;
   const classroomUtilizationData = hasSessionData ? timetableDayOrder.map((day) => ({
     day: day.slice(0, 3),
     utilization: Math.round((allSessions.filter((session) => session.day_of_week === day && !detectedLabRooms.some((room) => room.id === session.room_id || room.name === session.room)).length / Math.max(1, classroomRooms.length)) * 100),
-  })) : [
-    { day: 'Mon', utilization: 68 }, { day: 'Tue', utilization: 74 }, { day: 'Wed', utilization: 81 }, { day: 'Thu', utilization: 77 }, { day: 'Fri', utilization: 64 },
-  ];
+  })) : [];
   const labUtilizationData = hasSessionData && detectedLabRooms.length ? [
     { name: 'Allocated', value: usedLabCount }, { name: 'Available', value: Math.max(0, detectedLabRooms.length - usedLabCount) },
-  ] : [{ name: 'Allocated', value: 68 }, { name: 'Available', value: 32 }];
+  ] : [{ name: 'Allocated', value: 0 }, { name: 'Available', value: 0 }];
   const weeklyTrendData = hasSessionData ? timetableDayOrder.map((day) => ({
     day: day.slice(0, 3),
     sessions: allSessions.filter((session) => session.day_of_week === day).length,
-  })) : [
-    { day: 'Mon', sessions: 36 }, { day: 'Tue', sessions: 42 }, { day: 'Wed', sessions: 39 }, { day: 'Thu', sessions: 47 }, { day: 'Fri', sessions: 33 },
-  ];
-  const visibleCompletionRate = completionRate || 76;
+  })) : [];
+  const visibleCompletionRate = completionRate || 0;
   const dashboardStats = [
     { label: 'Total Teachers', value: stats.totalTeachers || teachers.length, icon: FiUsers, accent: '#2563eb', trend: 'Live', helper: ' active faculty' },
     { label: 'Total Subjects', value: totalSubjects, icon: FiBookOpen, accent: '#7c3aed', trend: 'Live', helper: ' assigned courses' },
@@ -1765,16 +1797,16 @@ const Dashboard = () => {
     { label: 'Active Users', value: userStats.active, icon: FiUser, accent: '#4f46e5', trend: 'Live', helper: ' enabled accounts' },
   ];
   const recentActivities = [
-    { title: 'Timetable generated', detail: generatedTimetableCount ? `${generatedTimetableCount} timetable records available` : 'Demo timetable queue ready', time: 'Just now' },
-    { title: 'Teacher added', detail: `${stats.totalTeachers || teachers.length || 18} faculty profiles synced`, time: '12 min ago' },
-    { title: 'Dataset uploaded', detail: 'Academic data is ready for timetable generation', time: '34 min ago' },
-    { title: 'Department updated', detail: `${stats.totalDepartments || lookupOptions.departments.length || 1} department records reviewed`, time: '1 hr ago' },
+    { title: 'Timetable generated', detail: generatedTimetableCount ? `${generatedTimetableCount} timetable records available` : 'No timetable records yet', time: 'Just now' },
+    { title: 'Teacher added', detail: `${stats.totalTeachers || teachers.length || 0} faculty profiles synced`, time: 'Updated' },
+    { title: 'Dataset uploaded', detail: hasSessionData ? 'Academic data is ready for timetable generation' : 'No timetable data imported yet', time: 'Current' },
+    { title: 'Department updated', detail: `${stats.totalDepartments || lookupOptions.departments.length || 0} department records available`, time: 'Current' },
   ];
   const dashboardAlerts = [
-    { label: 'New faculty registered', tone: 'blue', count: Math.max(1, userStats.teachers ? Math.min(4, userStats.teachers) : 2) },
-    { label: 'Pending timetable approval', tone: 'purple', count: Math.max(1, generatedTimetableCount || 3) },
-    { label: 'Room conflict detected', tone: 'red', count: Math.max(1, rooms.length > 8 ? 2 : 1) },
-    { label: 'Upcoming semester', tone: 'amber', count: lookupOptions.semesters.length || 1 },
+    { label: 'New faculty registered', tone: 'blue', count: Math.max(0, userStats.teachers ? Math.min(4, userStats.teachers) : 0) },
+    { label: 'Pending timetable approval', tone: 'purple', count: Math.max(0, generatedTimetableCount || 0) },
+    { label: 'Room conflict detected', tone: 'red', count: Math.max(0, rooms.length > 8 ? 2 : 0) },
+    { label: 'Upcoming semester', tone: 'amber', count: lookupOptions.semesters.length || 0 },
   ];
   const quickActions = [
     { title: 'Generate Timetable', description: 'Import data and create schedules.', icon: FiActivity, action: () => handleSidebarClick(isAdmin ? 'upload' : 'timetable') },
@@ -1787,8 +1819,8 @@ const Dashboard = () => {
   const performanceItems = [
     { label: 'Classroom utilization', value: classroomRooms.length ? Math.round((usedClassroomCount / classroomRooms.length) * 100) : 0, accent: '#2563eb', hasData: hasSessionData && classroomRooms.length > 0 },
     { label: 'Teacher workload coverage', value: teachers.length ? Math.round((teacherWorkloadData.length / teachers.length) * 100) : 0, accent: '#7c3aed', hasData: hasSessionData && teachers.length > 0 },
-    { label: 'Timetable completion', value: completionRate, accent: '#10b981', hasData: totalSections > 0 && hasSessionData },
-    { label: 'Lab utilization', value: detectedLabRooms.length ? Math.round((usedLabCount / detectedLabRooms.length) * 100) : 0, accent: '#f59e0b', hasData: hasSessionData && detectedLabRooms.length > 0 },
+    { label: 'Lab utilization', value: detectedLabRooms.length ? Math.round((usedLabCount / detectedLabRooms.length) * 100) : 0, accent: '#10b981', hasData: hasSessionData && detectedLabRooms.length > 0 },
+    { label: 'Timetable coverage', value: totalSections > 0 ? Math.round((scheduledSectionIds.size / totalSections) * 100) : 0, accent: '#f59e0b', hasData: hasSessionData },
   ];
   const calendarDays = buildCalendarDays(now);
 
@@ -1857,6 +1889,38 @@ const Dashboard = () => {
           line-height: 1.25;
           word-break: break-word;
         }
+        /* NEW: Separate bold code from regular name */
+        .slot-subject-line {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0;
+          font-size: 13px;
+          line-height: 1.3;
+        }
+        .slot-code-bold {
+          font-weight: 700;
+          color: #111827;
+          word-break: break-word;
+        }
+        .slot-name-regular {
+          font-weight: 400;
+          color: #374151;
+          word-break: break-word;
+        }
+        .slot-batch {
+          font-size: 9px;
+          font-weight: 600;
+          color: #6b7280;
+          margin-top: 2px;
+          display: block;
+        }
+        .slot-room {
+          font-size: 9px;
+          font-weight: 400;
+          color: #9ca3af;
+          display: block;
+        }
         .slot-entry-clean .slot-subject {
           font-size: 12px;
           font-weight: 500;
@@ -1900,6 +1964,34 @@ const Dashboard = () => {
           font-weight: 700;
           line-height: 1.25;
         }
+        /* NEW: Apply separate formatting to weekly sessions too */
+        .weekly-session-clean .slot-subject-line {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0;
+          font-size: 13px;
+          line-height: 1.3;
+        }
+        .weekly-session-clean .slot-code-bold {
+          font-weight: 700;
+          word-break: break-word;
+        }
+        .weekly-session-clean .slot-name-regular {
+          font-weight: 400;
+          word-break: break-word;
+        }
+        .weekly-session-clean .slot-batch {
+          font-size: 9px;
+          font-weight: 600;
+          margin-top: 2px;
+          display: block;
+        }
+        .weekly-session-clean .slot-room {
+          font-size: 9px;
+          font-weight: 400;
+          display: block;
+        }
         .weekly-session-clean .slot-subject {
           font-size: 12px;
           font-weight: 500;
@@ -1913,6 +2005,12 @@ const Dashboard = () => {
         .dashboard.dark .slot-entry-clean .slot-code,
         .dashboard.dark .weekly-session-clean .slot-code {
           color: #f9fafb;
+        }
+        .dashboard.dark .slot-code-bold {
+          color: #f9fafb;
+        }
+        .dashboard.dark .slot-name-regular {
+          color: #d1d5db;
         }
         .dashboard.dark .slot-entry-clean .slot-subject,
         .dashboard.dark .weekly-session-clean .slot-subject {
@@ -2879,9 +2977,6 @@ const Dashboard = () => {
                                               cellSessions.map((session) => {
                                                 const subjectCode = session.subject_code || '';
                                                 const subjectName = session.subject || '';
-                                                const subjectDisplay = subjectCode && subjectName
-                                                  ? `${subjectCode} - ${subjectName}`
-                                                  : subjectCode || subjectName || 'Subject TBD';
                                                 const lecturerName = [session.teacher, session.secondary_teacher]
                                                   .filter(Boolean)
                                                   .join(' / ') || 'Faculty TBD';
@@ -2890,8 +2985,13 @@ const Dashboard = () => {
                                                     key={session.id}
                                                     className={`slot-entry-clean ${session.is_lab ? 'lab-entry' : ''}`}
                                                   >
-                                                    <span className="slot-code">{subjectDisplay}</span>
+                                                    {/* Subject code (BOLD) - Name (REGULAR) */}
+                                                    <div className="slot-subject-line">
+                                                      <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
+                                                      {subjectName && <span className="slot-name-regular"> {subjectName}</span>}
+                                                    </div>
                                                     <span className="slot-teacher">{lecturerName}</span>
+                                                    {session.is_lab && <span className="slot-batch">{session.batch || ''}</span>}
                                                   </div>
                                                 );
                                               })
@@ -3247,7 +3347,7 @@ const Dashboard = () => {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv,text/csv,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,image/png,image/jpeg,image/webp,image/bmp,image/tiff"
+                  accept=".csv,text/csv,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,image/png,image/jpeg,image/webp,image/bmp,image/tiff"
                   hidden
                   onChange={handleFileSelection}
                 />
@@ -3259,6 +3359,62 @@ const Dashboard = () => {
                   {loading.upload ? 'Importing...' : 'Choose file'}
                 </button>
               </div>
+              {uploadFileName ? (
+                <section className="workbook-import-details" aria-live="polite">
+                  <div className="workbook-import-heading">
+                    <strong>{uploadFileName}</strong>
+                    <span className={uploadErrors.length ? 'workbook-import-state error' : 'workbook-import-state'}>
+                      {loading.upload ? 'Uploading and validating…' : uploadPhase}
+                    </span>
+                  </div>
+                  {uploadDetails?.detected_sheets?.length ? (
+                    <>
+                      <p>{uploadDetails.detected_sheets.length} worksheet(s) detected.</p>
+                      <ul className="workbook-sheet-counts">
+                        {uploadDetails.worksheet_counts.map((sheet) => (
+                          <li key={sheet.name}>
+                            <span>{sheet.name}</span>
+                            <strong>{sheet.record_count} records</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : null}
+                </section>
+              ) : null}
+              {uploadErrors.length > 0 ? (
+                <section className="workbook-import-errors" role="alert">
+                  <h3>Correct these workbook issues and retry</h3>
+                  <ul>
+                    {uploadErrors.map((error, index) => {
+                      const location = [
+                        error.sheet,
+                        error.row ? `row ${error.row}` : '',
+                        error.column,
+                      ].filter(Boolean).join(', ');
+                      return (
+                        <li key={`${location}-${index}`}>
+                          {location ? <strong>{location}: </strong> : null}
+                          {error.message || String(error)}
+                          {error.value !== undefined && error.value !== null
+                            ? <span className="workbook-invalid-value">Value: {String(error.value)}</span>
+                            : null}
+                          {error.suggestion
+                            ? <span className="workbook-invalid-value">Suggestion: {error.suggestion}</span>
+                            : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Choose corrected workbook and retry
+                  </button>
+                </section>
+              ) : null}
               {detectedWorkbookSheets.length > 0 ? (
                 <div className="upload-sheet-picker">
                   <strong>Detected worksheets</strong>
@@ -3303,6 +3459,8 @@ const Dashboard = () => {
             </div>
           </section>
         ) : null}
+        {activeTab === 'ml' && isAdmin ? <MLModelManagement /> : null}
+        {activeTab === 'reports' && isAdmin ? <ReportsDashboard /> : null}
           </div>
         </main>
       </div>
@@ -3401,19 +3559,23 @@ const Dashboard = () => {
                       ));
                       const subjectCode = session ? (session.subject_code || '') : '';
                       const subjectName = session ? (session.subject || '') : '';
-                      const subjectDisplay = subjectCode && subjectName
-                        ? `${subjectCode} - ${subjectName}`
-                        : subjectCode || subjectName || 'Subject TBD';
                       const lecturerName = session
                         ? ([session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD')
                         : '';
+                      const roomInfo = session ? (session.room || '') : '';
 
                       return (
                         <div key={`${day}-${slot.key}`} className="weekly-grid-cell">
                           {session ? (
                             <div className={`weekly-session-clean ${session.is_lab ? 'lab' : 'theory'}`}>
-                              <span className="slot-code">{subjectDisplay}</span>
+                              {/* Subject code (BOLD) - Name (REGULAR) */}
+                              <div className="slot-subject-line">
+                                <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
+                                {subjectName && <span className="slot-name-regular"> – {subjectName}</span>}
+                              </div>
                               <span className="slot-teacher">{lecturerName}</span>
+                              {session.is_lab && <span className="slot-batch">{session.batch || ''}</span>}
+                              {roomInfo && <span className="slot-room">{roomInfo}</span>}
                             </div>
                           ) : (
                             <span className="slot-empty">Free</span>

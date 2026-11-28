@@ -29,7 +29,7 @@ def test_relational_workbook_upload_creates_timetable_sessions():
     rooms.append(['R001', '101', 'Classroom'])
     payload = BytesIO()
     workbook.save(payload)
-    payload.seek(0)
+    workbook_bytes = payload.getvalue()
 
     with app.app_context():
         db.drop_all()
@@ -55,13 +55,23 @@ def test_relational_workbook_upload_creates_timetable_sessions():
             },
         )
 
-        response = client.post(
-            '/api/resource/upload-csv',
-            data={'file': (payload, 'relational_timetable.xlsx')},
-            headers={'Authorization': f'Bearer {token}'},
-            content_type='multipart/form-data',
-        )
+        def upload(confirm_overwrite=False):
+            form_data = {'file': (BytesIO(workbook_bytes), 'relational_timetable.xlsx')}
+            if confirm_overwrite:
+                form_data['confirm_overwrite'] = 'true'
+            return client.post(
+                '/api/resource/upload-csv',
+                data=form_data,
+                headers={'Authorization': f'Bearer {token}'},
+                content_type='multipart/form-data',
+            )
 
+        response = upload()
+        assert response.status_code == 409
+        assert response.get_json()['confirmation_required'] is True
+        assert ClassSession.query.count() == 0
+
+        response = upload(confirm_overwrite=True)
         assert response.status_code == 200, response.get_json()
         assert response.get_json()['record_count'] > 0
         assert ClassSession.query.count() > 0

@@ -140,6 +140,8 @@ def create_app(config_name='development'):
         from api.resource_routes import resource_bp
         from api.lab_routes import lab_bp, lab_batches_bp
         from api.substitute_routes import substitute_bp
+        from api.ml_routes import ml_bp
+        from api.report_routes import reports_bp
         
         app.register_blueprint(auth_bp, url_prefix='/api/auth')
         app.register_blueprint(admin_bp, url_prefix='/api/admin')
@@ -151,6 +153,8 @@ def create_app(config_name='development'):
         app.register_blueprint(lab_batches_bp, url_prefix='/api/lab-batches')
         app.register_blueprint(resource_bp, url_prefix='/api/resource')
         app.register_blueprint(substitute_bp, url_prefix='/api/substitute')
+        app.register_blueprint(ml_bp, url_prefix='/api/ml')
+        app.register_blueprint(reports_bp, url_prefix='/api/reports')
         
         # Create database tables only if database is available
         try:
@@ -203,12 +207,45 @@ def ensure_lightweight_schema_updates():
                     db.session.rollback()
                     logger.error(f"Failed to add batch column: {e}")
 
+    # Check for lab_hours column in subjects table
+    if 'subjects' in inspector.get_table_names():
+        subject_columns = {column['name'] for column in inspector.get_columns('subjects')}
+        if 'lab_hours' not in subject_columns:
+            if db.engine.dialect.name == 'sqlite':
+                try:
+                    db.session.execute(text(
+                        'ALTER TABLE subjects ADD COLUMN lab_hours INTEGER DEFAULT 0'
+                    ))
+                    db.session.commit()
+                    logger.info("Added lab_hours column to subjects table")
+                except Exception as e:
+                    db.session.rollback()
+                    logger.error(f"Failed to add lab_hours column: {e}")
+
+    if 'sections' in inspector.get_table_names():
+        section_columns = {column['name'] for column in inspector.get_columns('sections')}
+        if 'department_id' not in section_columns:
+            if db.engine.dialect.name == 'sqlite' and 'departments' in inspector.get_table_names():
+                db.session.execute(text(
+                    'ALTER TABLE sections ADD COLUMN department_id VARCHAR(36) REFERENCES departments(id)'
+                ))
+                db.session.commit()
+                logger.info("Added department_id column to sections table")
+            else:
+                logger.warning(
+                    "Missing sections.department_id column. Please run database migrations."
+                )
+
 def register_error_handlers(app):
     """Register global error handlers"""
     
     @app.errorhandler(404)
     def not_found(error):
         return jsonify({'error': 'Resource not found'}), 404
+
+    @app.errorhandler(405)
+    def method_not_allowed(error):
+        return jsonify({'error': 'Method not allowed for this API endpoint.'}), 405
     
     @app.errorhandler(500)
     def internal_error(error):
@@ -247,7 +284,8 @@ if __name__ == '__main__':
         app.run(
             host='0.0.0.0',
             port=int(os.getenv('FLASK_PORT', 5000)),
-            debug=_get_bool_env('FLASK_DEBUG', False)
+            debug=_get_bool_env('FLASK_DEBUG', False),
+            use_reloader=False
         )
     except Exception:
         logger.exception('Backend failed during startup')

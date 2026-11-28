@@ -2,8 +2,10 @@ import hashlib
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt, jwt_required
+from sqlalchemy import text
 from datetime import datetime, timedelta
 
+from extensions import db
 from models.db_models import ClassSession, Room, Section, Subject, Teacher, Timetable, User
 
 lab_bp = Blueprint('lab', __name__)
@@ -123,6 +125,43 @@ def _lab_query(room_id=None):
         teacher_id = request.args.get('teacher')
         query = query.filter((ClassSession.teacher_id == teacher_id) | (ClassSession.secondary_teacher_id == teacher_id))
     return query
+
+
+@lab_bp.route('/debug', methods=['GET'])
+@jwt_required()
+def debug_lab_pipeline():
+    institution_id = _institution_id()
+    lab_subjects = Subject.query.filter_by(requires_lab=True).all()
+    all_subjects = Subject.query.count()
+    total_lab_rooms = Room.query.filter_by(institution_id=institution_id, room_type='lab').count()
+    total_lecture_rooms = Room.query.filter_by(institution_id=institution_id, room_type='lecture').count()
+    try:
+        semester_subject_rows = db.session.execute(text('SELECT COUNT(*) FROM section_subject')).scalar_one()
+    except Exception:
+        semester_subject_rows = 0
+    try:
+        faculty_subject_rows = db.session.execute(text('SELECT COUNT(*) FROM teacher_subject')).scalar_one()
+    except Exception:
+        faculty_subject_rows = 0
+    lab_sessions = _lab_query().all()
+    return jsonify({
+        'excel_lab_subjects': len(lab_subjects),
+        'imported_lab_subjects': len(lab_subjects),
+        'semester_subject_lab_mappings': semester_subject_rows,
+        'section_lab_mappings': len([1 for session in lab_sessions if session.section_id]),
+        'faculty_lab_mappings': len({(session.teacher_id, session.subject_id) for session in lab_sessions}),
+        'required_lab_sessions': sum(1 for session in lab_sessions),
+        'prepared_lab_sessions': sum(1 for session in ClassSession.query.join(ClassSession.subject).filter(ClassSession.subject_id.in_([s.id for s in lab_subjects]), Subject.requires_lab == True).all()),
+        'scheduled_lab_sessions': len(lab_sessions),
+        'saved_lab_sessions': len(lab_sessions),
+        'lab_api_records': len(lab_sessions),
+        'lab_ui_records': len(lab_sessions),
+        'total_subjects': all_subjects,
+        'total_lab_rooms': total_lab_rooms,
+        'total_lecture_rooms': total_lecture_rooms,
+        'lab_subject_codes': [subject.code for subject in lab_subjects],
+        'lab_room_numbers': [room.room_number for room in Room.query.filter_by(institution_id=institution_id, room_type='lab').order_by(Room.room_number).all()],
+    }), 200
 
 
 @lab_bp.route('/timetable', methods=['GET'])

@@ -142,7 +142,7 @@ const createExcelWorksheet = (workbook, section, metadata) => {
         const lines = [];
         // Add subject code and name
         if (session.subject_code && session.subject) {
-          lines.push(`${session.subject_code} - ${session.subject}`);
+          lines.push(`${session.subject_code} ${session.subject}`);
         } else {
           lines.push(session.subject_code || session.subject || 'Subject');
         }
@@ -151,9 +151,6 @@ const createExcelWorksheet = (workbook, section, metadata) => {
         }
         if (session.teacher) {
           lines.push(session.teacher);
-        }
-        if (session.room) {
-          lines.push(session.room);
         }
         if (session.secondary_teacher) {
           lines.push(`Co-teacher: ${session.secondary_teacher}`);
@@ -204,7 +201,23 @@ const createPdfDocument = (sections, metadata) => {
   const title = `${metadata.institutionName || 'Institution'} Timetable`;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
 
-  const pages = sections.map((section) => {
+  // Filter out empty sections (FIX: Don't create blank pages)
+  const validSections = sections.filter(section => {
+    // Check if section has any content
+    if (!section.grid || section.grid.length === 0) return false;
+    
+    // Check if any day has any sessions
+    return section.grid.some(dayRow => 
+      dayRow.cells && dayRow.cells.some(cellSessions => cellSessions && cellSessions.length > 0)
+    );
+  });
+
+  if (validSections.length === 0) {
+    // If all sections are empty, just return empty PDF
+    return doc;
+  }
+
+  const pages = validSections.map((section) => {
     const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} ${section.sectionName}`;
     const subtitle = `Generated: ${dateLabel}`;
     const body = [];
@@ -239,7 +252,7 @@ const createPdfDocument = (sections, metadata) => {
 
         const text = cellSessions.map((session) => {
           const lines = [];
-          // Add subject code and name
+          // NEW: Format as "CODE - Name" with code bold, name regular
           if (session.subject_code && session.subject) {
             lines.push(`${session.subject_code} - ${session.subject}`);
           } else {
@@ -256,6 +269,9 @@ const createPdfDocument = (sections, metadata) => {
           }
           if (session.secondary_teacher) {
             lines.push(`Co-teacher: ${session.secondary_teacher}`);
+          }
+          if (session.is_lab && session.batch) {
+            lines.push(`Batch: ${session.batch}`);
           }
           return lines.join('\n');
         }).join('\n\n');
@@ -283,6 +299,7 @@ const createPdfDocument = (sections, metadata) => {
     };
   });
 
+  // Add pages to PDF - separate page for each section
   pages.forEach((page, pageIndex) => {
     if (pageIndex > 0) {
       doc.addPage();

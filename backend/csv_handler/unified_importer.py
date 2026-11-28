@@ -1,5 +1,7 @@
 import csv
+import hashlib
 import io
+import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -11,9 +13,11 @@ from werkzeug.security import generate_password_hash
 
 from extensions import db
 from models.db_models import (
+    AcademicProgram,
     ClassSession,
     Department,
     Room,
+    RoomAvailability,
     Section,
     Semester,
     Subject,
@@ -21,6 +25,9 @@ from models.db_models import (
     TimeSlot,
     Timetable,
     User,
+    UnavailableSlot,
+    StudentBatch,
+    WorkbookImportRecord,
 )
 
 
@@ -41,8 +48,12 @@ class ImportedRow:
     day: str
     start_time: datetime.time
     end_time: datetime.time
+    subject_code: str = ''
+    batch: str = ''
     room_type: str = ''
+    subject_type: str = ''
     teacher_email: str = ''
+    requires_lab: bool = False
 
 
 @dataclass
@@ -58,8 +69,12 @@ class ResolvedRow:
     day: str
     start_time: datetime.time
     end_time: datetime.time
+    subject_code: str = ''
+    batch: str = ''
     room_type: str = ''
+    subject_type: str = ''
     teacher_email: str = ''
+    requires_lab: bool = False
 
 
 class UnifiedCSVImporter:
@@ -100,16 +115,24 @@ class UnifiedCSVImporter:
         'faculty_email': 'teacher_email',
         'college_email': 'teacher_email',
         'subject_name': 'subject',
+        'subject_code': 'subject_code',
+        'course_code': 'subject_code',
         'course': 'subject',
         'course_name': 'subject',
+        'code': 'subject_code',
         'classroom': 'room',
         'classroom_name': 'room',
         'room_name': 'room',
         'classroom_type': 'room_type',
         'type': 'room_type',
+        'subject_type': 'subject_type',
+        'lab_type': 'subject_type',
         'has_lab': 'has_lab',
         'lab': 'has_lab',
         'requires_lab': 'has_lab',
+        'batch': 'batch',
+        'lab_batch': 'batch',
+        'student_batch': 'batch',
         'day_of_week': 'day',
         'time': 'time_slot',
         'slot': 'time_slot',
@@ -204,6 +227,15 @@ class UnifiedCSVImporter:
                     department.id,
                     resolved_row.subject,
                     subject_workloads.get(workload_key),
+                    subject_code=resolved_row.subject_code,
+                    requires_lab=resolved_row.requires_lab or cls._subject_requires_lab(
+                        resolved_row.subject,
+                        resolved_row.room_type,
+                        resolved_row.department,
+                        '',
+                        resolved_row.subject_type,
+                        resolved_row.subject_code,
+                    ),
                 )
                 room = cls._get_or_create_room(institution_id, resolved_row.room, resolved_row.room_type)
                 time_slot = cls._get_or_create_time_slot(
@@ -302,6 +334,7 @@ class UnifiedCSVImporter:
                     timetable_id=timetable_by_semester[resolved_row.semester_label].id,
                     is_scheduled=True,
                     duration_slots=duration_slots,
+                    batch=(resolved_row.batch or '').strip().upper() or None,
                 ))
 
             db.session.commit()
@@ -319,6 +352,481 @@ class UnifiedCSVImporter:
             'conflict_logs': conflict_logs,
             'csv_output': csv_output,
         }
+
+    @classmethod
+    def import_workbook_dataset(cls, institution_id: str, dataset: Dict) -> Dict:
+        data = dataset.get('data', {})
+        resource_counts = {sheet: len(records) for sheet, records in data.items()}
+        record_count = sum(resource_counts.values())
+
+        with db.session.begin_nested():
+            department_names = {}
+            for record in data.get('programs', []):
+                values = record['values']
+                department_names[str(values['department']).strip().upper()] = values.get('program_name') or values['department']
+
+            department_codes = set(department_names)
+            for sheet_name in ('faculty', 'subjects', 'sections', 'classrooms', 'batches', 'programs'):
+                department_codes.update(
+                    str(record['values'].get('department') or '').strip().upper()
+                    for record in data.get(sheet_name, [])
+                )
+            department_codes.discard('')
+            departments = {}
+            for code in sorted(department_codes):
+                department = Department.query.filter(
+                    Department.institution_id == institution_id,
+                    db.func.lower(Department.code) == code.lower(),
+                ).first()
+                if not department:
+                    department = Department(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        name=department_names.get(code, code),
+                        code=code,
+                    )
+                    db.session.add(department)
+                    db.session.flush()
+                elif code in department_names and department.name == department.code:
+                    department.name = department_names[code]
+                departments[code.casefold()] = department
+
+            semester_numbers = set()
+            for sheet_name in ('sections', 'subjects', 'batches', 'semester_subjects'):
+                semester_numbers.update(
+                    int(record['values']['semester'])
+                    for record in data.get(sheet_name, [])
+                    if record['values'].get('semester') not in (None, '')
+                )
+            semesters = {
+                number: cls._get_or_create_semester(
+                    institution_id,
+                    f'Semester {number}',
+                    number,
+                )
+                for number in sorted(semester_numbers)
+            }
+
+            section_by_key = {}
+            for record in data.get('sections', []):
+                values = record['values']
+                department = departments[str(values['department']).strip().casefold()]
+                semester = semesters[int(values['semester'])]
+                section_name = str(values['section']).strip()
+                matching_sections = Section.query.filter_by(
+                    semester_id=semester.id,
+                    name=section_name,
+                ).all()
+                section = next(
+                    (item for item in matching_sections if item.department_id == department.id),
+                    next((item for item in matching_sections if item.department_id is None), None),
+                )
+                if not section:
+                    section = Section(
+                        id=str(uuid.uuid4()),
+                        semester_id=semester.id,
+                        department_id=department.id,
+                        name=section_name,
+                        student_count=int(values['strength']),
+                    )
+                    db.session.add(section)
+                    db.session.flush()
+                else:
+                    section.department_id = department.id
+                    section.student_count = int(values['strength'])
+                key = (
+                    str(values['department']).strip().casefold(),
+                    str(values['semester']).strip().casefold(),
+                    section_name.casefold(),
+                )
+                section_by_key[key] = section
+
+            for record in data.get('programs', []):
+                values = record['values']
+                department = departments[str(values['department']).strip().casefold()]
+                program = AcademicProgram.query.filter_by(
+                    institution_id=institution_id,
+                    external_id=str(values['program_id']).strip(),
+                ).first()
+                if not program:
+                    program = AcademicProgram(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        department_id=department.id,
+                        external_id=str(values['program_id']).strip(),
+                        name=str(values['program_name']).strip(),
+                    )
+                    db.session.add(program)
+                program.department_id = department.id
+                program.name = str(values['program_name']).strip()
+                program.duration = values.get('duration')
+                program.scheme = values.get('scheme')
+
+            batch_by_id = {}
+            for record in data.get('batches', []):
+                values = record['values']
+                section_key = (
+                    str(values['department']).strip().casefold(),
+                    str(values['semester']).strip().casefold(),
+                    str(values['section']).strip().casefold(),
+                )
+                section = section_by_key[section_key]
+                batch = StudentBatch.query.filter_by(
+                    institution_id=institution_id,
+                    external_id=str(values['batch_id']).strip(),
+                ).first()
+                if not batch:
+                    batch = StudentBatch(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        external_id=str(values['batch_id']).strip(),
+                    )
+                    db.session.add(batch)
+                batch.section_id = section.id
+                batch.batch_code = str(values['batch']).strip().upper()
+                batch_by_id[str(values['batch_id']).strip().casefold()] = batch
+
+            rooms_by_id = {}
+            for record in data.get('classrooms', []):
+                values = record['values']
+                room_number = str(values.get('room_number') or values.get('room_name') or values['room_id']).strip()
+                room_type = cls._normalize_imported_room_type(values.get('room_type'))
+                room = Room.query.filter_by(
+                    institution_id=institution_id,
+                    room_number=room_number,
+                    room_type=room_type,
+                ).first()
+                if not room:
+                    # Older SQLite schemas may enforce uniqueness by room number alone.
+                    room = Room.query.filter_by(
+                        institution_id=institution_id,
+                        room_number=room_number,
+                    ).first()
+                if not room:
+                    room = Room(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        name=str(values.get('room_name') or room_number).strip(),
+                        room_number=room_number,
+                        capacity=int(values['capacity']),
+                        room_type=room_type,
+                    )
+                    db.session.add(room)
+                room.name = str(values.get('room_name') or room_number).strip()
+                room.capacity = int(values['capacity'])
+                room.room_type = room_type
+                room.building = values.get('building')
+                room.floor = values.get('floor')
+                room.has_projector = bool(values.get('has_projector') or False)
+                room.has_whiteboard = bool(values.get('has_smart_board') or False)
+                room.has_computers = room_type == 'lab'
+                rooms_by_id[str(values['room_id']).strip().casefold()] = room
+
+            teachers_by_id = {}
+            for record in data.get('faculty', []):
+                values = record['values']
+                department = departments[str(values['department']).strip().casefold()]
+                faculty_id = str(values['faculty_id']).strip()
+                email = cls._normalize_email(values.get('email') or '')
+                teacher = Teacher.query.join(Department).filter(
+                    Department.institution_id == institution_id,
+                    Teacher.employee_id == faculty_id,
+                ).first()
+                user = teacher.user if teacher else None
+                if not user and email:
+                    user = User.query.filter(
+                        User.institution_id == institution_id,
+                        db.func.lower(User.email) == email,
+                    ).first()
+                    if user:
+                        teacher = Teacher.query.filter_by(user_id=user.id).first()
+
+                if not user:
+                    name_parts = str(values['faculty_name']).strip().split()
+                    email = email or f'{cls._slugify(faculty_id)}.{institution_id[:8]}@noemail.local'
+                    user = User(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        email=email,
+                        password_hash=generate_password_hash(
+                            current_app.config.get('DEFAULT_BULK_USER_PASSWORD', 'Default@123')
+                        ),
+                        first_name=name_parts[0] if name_parts else 'Faculty',
+                        last_name=' '.join(name_parts[1:]) if len(name_parts) > 1 else '',
+                        role='teacher',
+                        is_active=str(values.get('status') or 'active').strip().lower() not in {'inactive', 'disabled', 'false', 'no'},
+                        must_change_password=True,
+                    )
+                    db.session.add(user)
+                    db.session.flush()
+                else:
+                    name_parts = str(values['faculty_name']).strip().split()
+                    user.first_name = name_parts[0] if name_parts else user.first_name
+                    user.last_name = ' '.join(name_parts[1:]) if len(name_parts) > 1 else ''
+                    if email:
+                        user.email = email
+                user.is_active = str(values.get('status') or 'active').strip().lower() not in {
+                    'inactive', 'disabled', 'false', 'no',
+                }
+
+                if not teacher:
+                    teacher = Teacher(
+                        id=str(uuid.uuid4()),
+                        user_id=user.id,
+                        department_id=department.id,
+                        employee_id=faculty_id,
+                    )
+                    db.session.add(teacher)
+                teacher.department_id = department.id
+                teacher.employee_id = faculty_id
+                if values.get('max_hours_per_week') is not None:
+                    teacher.max_hours_per_week = int(values['max_hours_per_week'])
+                teachers_by_id[faculty_id.casefold()] = teacher
+
+            subjects_by_code = {}
+            for record in data.get('subjects', []):
+                values = record['values']
+                department = departments[str(values['department']).strip().casefold()]
+                code = str(values['subject_code']).strip().upper()
+                subject = Subject.query.filter_by(
+                    department_id=department.id,
+                    code=code,
+                ).first()
+                if not subject:
+                    subject = Subject(
+                        id=str(uuid.uuid4()),
+                        department_id=department.id,
+                        code=code,
+                        name=str(values['subject_name']).strip(),
+                        credits=float(values.get('credits') or 0),
+                        hours_per_week=int(values.get('hours_per_week') or 0),
+                    )
+                    db.session.add(subject)
+                subject.name = str(values['subject_name']).strip()
+                subject.credits = float(values.get('credits') or 0)
+                subject.hours_per_week = int(
+                    values.get('hours_per_week')
+                    if values.get('hours_per_week') is not None
+                    else sum(
+                        int(values.get(field) or 0)
+                        for field in ('theory_hours', 'tutorial_hours')
+                    ) + (int(values['lab_hours']) if isinstance(values.get('lab_hours'), (int, float)) else 0)
+                )
+                subject_type = str(values.get('type') or '').strip().lower()
+                numeric_lab_hours = values.get('lab_hours')
+                has_explicit_lab_hours = isinstance(numeric_lab_hours, (int, float)) and numeric_lab_hours > 0
+                subject.requires_lab = (
+                    subject_type in {'lab', 'laboratory', 'practical'}
+                    or (not subject_type and has_explicit_lab_hours)
+                )
+                subject.lab_hours = (
+                    float(numeric_lab_hours)
+                    if subject.requires_lab and has_explicit_lab_hours
+                    else None
+                )
+                subjects_by_code[code.casefold()] = subject
+
+            for record in data.get('faculty_subject', []):
+                values = record['values']
+                teacher = teachers_by_id[str(values['faculty_id']).strip().casefold()]
+                subject = subjects_by_code[str(values['subject_code']).strip().casefold()]
+                if subject not in teacher.subjects:
+                    teacher.subjects.append(subject)
+
+            if 'faculty_availability' in data:
+                imported_teacher_ids = set()
+                unavailable_keys = set()
+                for record in data['faculty_availability']:
+                    values = record['values']
+                    teacher = teachers_by_id[str(values['faculty_id']).strip().casefold()]
+                    imported_teacher_ids.add(teacher.id)
+                    if values.get('status') == 'unavailable':
+                        unavailable_keys.add((
+                            teacher.id,
+                            values['day'],
+                            datetime.strptime(values['start_time'], '%H:%M').time(),
+                            datetime.strptime(values['end_time'], '%H:%M').time(),
+                        ))
+
+                existing_imported_unavailable = UnavailableSlot.query.filter(
+                    UnavailableSlot.teacher_id.in_(imported_teacher_ids),
+                    UnavailableSlot.reason == 'Workbook import',
+                ).all() if imported_teacher_ids else []
+                existing_unavailable_keys = set()
+                for unavailable in existing_imported_unavailable:
+                    key = (
+                        unavailable.teacher_id,
+                        unavailable.day_of_week,
+                        unavailable.start_time,
+                        unavailable.end_time,
+                    )
+                    if key in unavailable_keys:
+                        existing_unavailable_keys.add(key)
+                    else:
+                        db.session.delete(unavailable)
+                for teacher_id, day, start_time, end_time in unavailable_keys - existing_unavailable_keys:
+                    db.session.add(UnavailableSlot(
+                        id=str(uuid.uuid4()),
+                        teacher_id=teacher_id,
+                        day_of_week=day,
+                        start_time=start_time,
+                        end_time=end_time,
+                        reason='Workbook import',
+                    ))
+
+            room_availability_by_day = {}
+            for record in data.get('room_availability', []):
+                values = record['values']
+                room = rooms_by_id[str(values['room_id']).strip().casefold()]
+                key = (room.id, values['day'])
+                available = values.get('status') == 'available'
+                if key not in room_availability_by_day:
+                    room_availability_by_day[key] = available
+                else:
+                    room_availability_by_day[key] = room_availability_by_day[key] and available
+            for (room_id, day), available in room_availability_by_day.items():
+                existing = RoomAvailability.query.filter_by(
+                    room_id=room_id,
+                    day_of_week=day,
+                ).first()
+                if existing:
+                    existing.is_available = available
+                else:
+                    db.session.add(RoomAvailability(
+                        id=str(uuid.uuid4()),
+                        room_id=room_id,
+                        day_of_week=day,
+                        is_available=available,
+                    ))
+
+            semester_subjects = data.get('semester_subjects', [])
+            if semester_subjects:
+                curriculum = {
+                    (
+                        str(record['values']['semester']).strip().casefold(),
+                        str(record['values']['subject_code']).strip().casefold(),
+                    )
+                    for record in semester_subjects
+                }
+            else:
+                curriculum = {
+                    (
+                        str(record['values']['semester']).strip().casefold(),
+                        str(record['values']['subject_code']).strip().casefold(),
+                    )
+                    for record in data.get('subjects', [])
+                }
+            for (department_code, semester_number, _section_name), section in section_by_key.items():
+                for semester_key, subject_code in curriculum:
+                    subject = subjects_by_code.get(subject_code)
+                    if (
+                        semester_key == semester_number
+                        and subject
+                        and subject.department_id == section.department_id
+                        and subject not in section.subjects
+                    ):
+                        section.subjects.append(subject)
+
+            slot_order = 0
+            for record in data.get('timetable_slots', []):
+                values = record['values']
+                slot_order += 1
+                start = datetime.strptime(values['start_time'], '%H:%M').time()
+                end = datetime.strptime(values['end_time'], '%H:%M').time()
+                slot = TimeSlot.query.filter_by(
+                    institution_id=institution_id,
+                    start_time=start,
+                    end_time=end,
+                ).first()
+                if not slot:
+                    slot = TimeSlot(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        start_time=start,
+                        end_time=end,
+                        duration_minutes=int(values['duration']),
+                        slot_order=int(values.get('slot_order') or slot_order),
+                    )
+                    db.session.add(slot)
+                slot.duration_minutes = int(values['duration'])
+                slot.slot_order = int(values.get('slot_order') or slot_order)
+                slot.is_active = 'break' not in str(values.get('type') or '').strip().lower()
+
+            cls._upsert_workbook_records(institution_id, dataset)
+            db.session.flush()
+
+        return {
+            'record_count': record_count,
+            'resource_counts': resource_counts,
+            'message': f'Successfully imported {record_count} records from {len(resource_counts)} worksheet(s).',
+            'department_ids': list(dict.fromkeys(department.id for department in departments.values())),
+            'semester_ids': list(dict.fromkeys(semester.id for semester in semesters.values())),
+            'section_ids': list(dict.fromkeys(section.id for section in section_by_key.values())),
+            'teacher_ids': list(dict.fromkeys(teacher.id for teacher in teachers_by_id.values())),
+            'subject_ids': list(dict.fromkeys(subject.id for subject in subjects_by_code.values())),
+            'batch_ids': list(dict.fromkeys(batch.id for batch in batch_by_id.values())),
+            'room_ids': list(dict.fromkeys(room.id for room in rooms_by_id.values())),
+        }
+
+    @classmethod
+    def _upsert_workbook_records(cls, institution_id: str, dataset: Dict) -> None:
+        identity_fields = {
+            'batches': ('batch_id',),
+            'classrooms': ('room_id',),
+            'faculty': ('faculty_id',),
+            'faculty_availability': ('faculty_id', 'day', 'start_time', 'end_time'),
+            'faculty_subject': ('faculty_id', 'subject_code', 'role'),
+            'programs': ('program_id',),
+            'room_availability': ('room_id', 'day', 'start_time', 'end_time'),
+            'sections': ('section_id',),
+            'semester_subjects': ('semester', 'subject_code'),
+            'subjects': ('subject_code',),
+            'timetable_slots': ('slot_id',),
+        }
+        for sheet_name, records in dataset.get('data', {}).items():
+            existing_records = {
+                record.record_key: record
+                for record in WorkbookImportRecord.query.filter_by(
+                    institution_id=institution_id,
+                    sheet_name=sheet_name,
+                ).all()
+            }
+            fields = identity_fields.get(sheet_name, ())
+            for source_record in records:
+                values = source_record['values']
+                identity = [values.get(field) for field in fields]
+                if not fields or any(value in (None, '') for value in identity):
+                    identity = [values]
+                record_key = hashlib.sha256(
+                    json.dumps(identity, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')
+                ).hexdigest()
+                payload = json.dumps({
+                    'values': values,
+                    'source_values': source_record.get('raw_values', {}),
+                }, sort_keys=True, ensure_ascii=False, default=str)
+                imported_record = existing_records.get(record_key)
+                if imported_record:
+                    imported_record.row_number = source_record['row_number']
+                    imported_record.payload = payload
+                else:
+                    imported_record = WorkbookImportRecord(
+                        id=str(uuid.uuid4()),
+                        institution_id=institution_id,
+                        sheet_name=sheet_name,
+                        record_key=record_key,
+                        row_number=source_record['row_number'],
+                        payload=payload,
+                    )
+                    db.session.add(imported_record)
+
+    @staticmethod
+    def _normalize_imported_room_type(value):
+        normalized = str(value or '').strip().lower()
+        if normalized in {'lab', 'laboratory', 'practical'}:
+            return 'lab'
+        if normalized in {'seminar', 'hall'}:
+            return 'seminar'
+        return 'lecture'
 
     @classmethod
     def _get_subject_by_id(cls, subject_id: str):
@@ -362,6 +870,11 @@ class UnifiedCSVImporter:
                 )
                 if canonical_key not in canonical or not canonical[canonical_key] or should_prefer_readable_room:
                     canonical[canonical_key] = value
+            if 'subject_code' not in canonical and canonical.get('subject'):
+                canonical['subject_code'] = canonical['subject']
+            if 'batch' not in canonical and canonical.get('section') and re.search(r'\b(?:A1|A2|B1|B2|B3|B4)\b', canonical['section'], re.I):
+                batch_match = re.search(r'\b(?:A1|A2|B1|B2|B3|B4)\b', canonical['section'], re.I)
+                canonical['batch'] = batch_match.group(0).upper()
             canonical_rows.append(canonical)
         return canonical_rows
 
@@ -621,13 +1134,21 @@ class UnifiedCSVImporter:
         room_type_hint: str = '',
         department: str = '',
         has_lab_hint: str = '',
+        subject_type_hint: str = '',
+        subject_code: str = '',
     ) -> bool:
-        subject = subject_name.lower()
-        if str(has_lab_hint).strip().lower() in {'yes', 'true', '1', 'y'}:
+        subject = (subject_name or '').lower()
+        subject_code = (subject_code or '').upper()
+        normalized_type = (subject_type_hint or room_type_hint or '').strip().lower()
+        if str(has_lab_hint).strip().lower() in {'yes', 'true', '1', 'y', 'lab', 'practical'}:
+            return True
+        if normalized_type in {'lab', 'practical', 'workshop'}:
             return True
         if 'lab' in subject or 'practical' in subject or 'workshop' in subject:
             return True
         if 'lab' in (room_type_hint or '').lower():
+            return True
+        if subject_code and re.search(r'(?i)(?:^|[A-Z])L\d', subject_code):
             return True
         if department.strip().lower() not in {'cse', 'computer science', 'computer science and engineering'}:
             return False
@@ -808,6 +1329,19 @@ class UnifiedCSVImporter:
             row['section'],
             row['semester'],
         )
+        subject_name = (row.get('subject') or row.get('subject_name') or row.get('subject_code') or row.get('code') or '').strip()
+        subject_code = (row.get('subject_code') or row.get('code') or '').strip()
+        batch = (row.get('batch') or row.get('lab_batch') or row.get('student_batch') or '').strip().upper()
+        requires_lab = bool(
+            row.get('requires_lab') or row.get('has_lab') or row.get('subject_type') or row.get('room_type')
+        ) and cls._subject_requires_lab(
+            subject_name,
+            row.get('room_type', ''),
+            row.get('department', ''),
+            row.get('has_lab', ''),
+            row.get('subject_type', ''),
+            subject_code,
+        )
 
         return ImportedRow(
             row_number=row_number,
@@ -816,13 +1350,17 @@ class UnifiedCSVImporter:
             semester_number=semester_number,
             section=row['section'],
             teacher=normalized_teacher,
-            subject=row['subject'],
+            subject=subject_name,
+            subject_code=subject_code,
+            batch=batch,
             room=row['room'],
             day=day,
             start_time=start_time,
             end_time=end_time,
             room_type=row.get('room_type', ''),
+            subject_type=row.get('subject_type', ''),
             teacher_email=row.get('teacher_email', ''),
+            requires_lab=requires_lab,
         )
 
     @classmethod
@@ -1195,12 +1733,16 @@ class UnifiedCSVImporter:
             section=row.section,
             teacher=row.teacher,
             subject=row.subject,
+            subject_code=getattr(row, 'subject_code', ''),
+            batch=getattr(row, 'batch', ''),
             room=room if room is not None else row.room,
             day=day if day is not None else row.day,
             start_time=start_time if start_time is not None else row.start_time,
             end_time=end_time if end_time is not None else row.end_time,
-            room_type=row.room_type,
-            teacher_email=row.teacher_email,
+            room_type=getattr(row, 'room_type', ''),
+            subject_type=getattr(row, 'subject_type', ''),
+            teacher_email=getattr(row, 'teacher_email', ''),
+            requires_lab=getattr(row, 'requires_lab', False),
         )
 
     @classmethod
@@ -1410,17 +1952,37 @@ class UnifiedCSVImporter:
         return f'{safe_name}.{institution_id[:8]}@noemail.local'
 
     @classmethod
-    def _get_or_create_subject(cls, department_id: str, subject_name: str, hours_per_week: int | None = None) -> Subject:
-        subject = Subject.query.filter_by(department_id=department_id, name=subject_name.strip()).first()
+    def _get_or_create_subject(
+        cls,
+        department_id: str,
+        subject_name: str,
+        hours_per_week: int | None = None,
+        *,
+        subject_code: str = '',
+        requires_lab: bool = False,
+    ) -> Subject:
+        normalized_name = (subject_name or '').strip()
+        normalized_code = (subject_code or '').strip()
+        if normalized_name:
+            subject = Subject.query.filter_by(department_id=department_id, name=normalized_name).first()
+            if not subject and normalized_code:
+                subject = Subject.query.filter_by(department_id=department_id, code=normalized_code.upper()).first()
+        else:
+            subject = None
+
         if subject:
-            if cls._subject_requires_lab(subject_name) and not subject.requires_lab:
+            if normalized_code and subject.code != normalized_code.upper():
+                subject.code = normalized_code.upper()
+            if requires_lab and not subject.requires_lab:
                 subject.requires_lab = True
+            if normalized_name and subject.name != normalized_name:
+                subject.name = normalized_name
             if hours_per_week and subject.hours_per_week != hours_per_week:
                 subject.hours_per_week = hours_per_week
                 subject.credits = max(subject.credits or 0, min(hours_per_week, 6))
             return subject
 
-        base_code = cls._slugify(subject_name).upper()[:10]
+        base_code = (normalized_code or cls._slugify(normalized_name)).upper()[:10]
         code = base_code
         index = 1
         while Subject.query.filter_by(department_id=department_id, code=code).first():
@@ -1430,11 +1992,11 @@ class UnifiedCSVImporter:
         subject = Subject(
             id=str(uuid.uuid4()),
             department_id=department_id,
-            name=subject_name.strip(),
+            name=normalized_name,
             code=code,
             credits=min(hours_per_week or 3, 6),
             hours_per_week=hours_per_week or 3,
-            requires_lab=cls._subject_requires_lab(subject_name),
+            requires_lab=requires_lab or cls._subject_requires_lab(normalized_name),
         )
         db.session.add(subject)
         db.session.flush()
@@ -1443,21 +2005,29 @@ class UnifiedCSVImporter:
     @classmethod
     def _get_or_create_room(cls, institution_id: str, room_number: str, room_type_hint: str = '') -> Room:
         normalized_room = room_number.strip()
-        room = Room.query.filter_by(institution_id=institution_id, room_number=normalized_room).first()
-        if room:
-            if cls._is_lab_room(normalized_room, room_type_hint) and room.room_type != 'lab':
-                room.room_type = 'lab'
-                room.has_computers = True
-            return room
-
         is_lab = cls._is_lab_room(normalized_room, room_type_hint)
+        room_type = 'lab' if is_lab else 'lecture'
+
+        existing = Room.query.filter_by(
+            institution_id=institution_id,
+            room_number=normalized_room,
+            room_type=room_type,
+        ).first()
+        if existing:
+            if is_lab and existing.room_type != 'lab':
+                existing.room_type = 'lab'
+                existing.has_computers = True
+            return existing
+
+        # Same room number can legitimately exist in multiple room types (e.g. L1-10 lecture + L1-10 lab).
+        # Never collapse these into one row; preserve the underlying room identity and type.
         room = Room(
             id=str(uuid.uuid4()),
             institution_id=institution_id,
-            name=normalized_room,
+            name=f"{normalized_room} ({room_type.title()})" if normalized_room and room_type != 'lecture' else normalized_room,
             room_number=normalized_room,
             capacity=60,
-            room_type='lab' if is_lab else 'lecture',
+            room_type=room_type,
             building='Auto Imported',
             floor=0,
             has_projector=True,

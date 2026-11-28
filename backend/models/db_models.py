@@ -125,9 +125,10 @@ class Subject(db.Model):
     department_id = db.Column(db.String(36), db.ForeignKey('departments.id'), nullable=False)
     name = db.Column(db.String(255), nullable=False)
     code = db.Column(db.String(50), nullable=False)
-    credits = db.Column(db.Integer, nullable=False)
+    credits = db.Column(db.Float, nullable=False)
     hours_per_week = db.Column(db.Integer, nullable=False)
     requires_lab = db.Column(db.Boolean, default=False)
+    lab_hours = db.Column(db.Float)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     __table_args__ = (db.UniqueConstraint('department_id', 'code', name='unique_subject_code_per_dept'),)
@@ -147,17 +148,57 @@ class Section(db.Model):
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     semester_id = db.Column(db.String(36), db.ForeignKey('semesters.id'), nullable=False)
+    department_id = db.Column(db.String(36), db.ForeignKey('departments.id'))
     name = db.Column(db.String(100), nullable=False)
     student_count = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     # Relationships
     semester = db.relationship('Semester', back_populates='sections')
+    department = db.relationship('Department')
     subjects = db.relationship('Subject', back_populates='sections', secondary='section_subject')
     class_sessions = db.relationship('ClassSession', back_populates='section', cascade='all, delete-orphan')
+    student_batches = db.relationship('StudentBatch', back_populates='section', cascade='all, delete-orphan')
     
     def __repr__(self):
         return f'<Section {self.name}>'
+
+class AcademicProgram(db.Model):
+    """Institution program metadata imported from academic workbooks."""
+    __tablename__ = 'academic_programs'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
+    department_id = db.Column(db.String(36), db.ForeignKey('departments.id'), nullable=False)
+    external_id = db.Column(db.String(50), nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    duration = db.Column(db.String(100))
+    scheme = db.Column(db.String(100))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint('institution_id', 'external_id', name='unique_program_per_institution'),
+    )
+
+    department = db.relationship('Department')
+
+class StudentBatch(db.Model):
+    """A lab/student batch belonging to a timetable section."""
+    __tablename__ = 'student_batches'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
+    section_id = db.Column(db.String(36), db.ForeignKey('sections.id'), nullable=False)
+    external_id = db.Column(db.String(50), nullable=False)
+    batch_code = db.Column(db.String(30), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint('institution_id', 'external_id', name='unique_batch_per_institution'),
+        db.UniqueConstraint('section_id', 'batch_code', name='unique_batch_code_per_section'),
+    )
+
+    section = db.relationship('Section', back_populates='student_batches')
 
 class Semester(db.Model):
     """Academic Semester"""
@@ -181,7 +222,7 @@ class Semester(db.Model):
         return f'<Semester {self.name}>'
 
 class Room(db.Model):
-    """Classroom/Lab/Seminar Hall"""
+    """Academic classroom/lab room"""
     __tablename__ = 'rooms'
     
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -197,7 +238,7 @@ class Room(db.Model):
     has_computers = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
-    __table_args__ = (db.UniqueConstraint('institution_id', 'room_number', name='unique_room_per_institution'),)
+    __table_args__ = (db.UniqueConstraint('institution_id', 'room_number', 'room_type', name='unique_room_per_institution_and_type'),)
     
     # Relationships
     institution = db.relationship('Institution', back_populates='rooms')
@@ -359,6 +400,28 @@ class CSVUploadLog(db.Model):
     
     def __repr__(self):
         return f'<CSVUploadLog {self.file_name}>'
+
+class WorkbookImportRecord(db.Model):
+    """Preserve normalized and source values for workbook rows not represented in core models."""
+    __tablename__ = 'workbook_import_records'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id = db.Column(db.String(36), db.ForeignKey('institutions.id'), nullable=False)
+    sheet_name = db.Column(db.String(100), nullable=False)
+    record_key = db.Column(db.String(255), nullable=False)
+    row_number = db.Column(db.Integer, nullable=False)
+    payload = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint(
+            'institution_id',
+            'sheet_name',
+            'record_key',
+            name='unique_workbook_record_per_sheet',
+        ),
+    )
 
 class AuditLog(db.Model):
     """Security audit trail for privileged changes."""

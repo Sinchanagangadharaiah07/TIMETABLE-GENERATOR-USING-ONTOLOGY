@@ -1,10 +1,15 @@
 import csv
+from difflib import get_close_matches
 import io
+import math
+import os
 import re
 from datetime import datetime, time
 from typing import Dict, List, Optional
+from zipfile import BadZipFile
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 
 class ExcelParseError(ValueError):
@@ -12,6 +17,124 @@ class ExcelParseError(ValueError):
 
 
 class ExcelTableParser:
+    DATASET_SHEET_ALIASES = {
+        'batches': 'batches',
+        'batch': 'batches',
+        'batch_details': 'batches',
+        'classrooms': 'classrooms',
+        'rooms': 'classrooms',
+        'room': 'classrooms',
+        'faculty': 'faculty',
+        'teachers': 'faculty',
+        'teacher': 'faculty',
+        'faculty_availability': 'faculty_availability',
+        'teacher_availability': 'faculty_availability',
+        'faculty_subject': 'faculty_subject',
+        'faculty_subjects': 'faculty_subject',
+        'faculty_subject_mapping': 'faculty_subject',
+        'teacher_subject': 'faculty_subject',
+        'teacher_subject_mapping': 'faculty_subject',
+        'programs': 'programs',
+        'program': 'programs',
+        'room_availability': 'room_availability',
+        'sections': 'sections',
+        'section': 'sections',
+        'semester_subjects': 'semester_subjects',
+        'subjects_by_semester': 'semester_subjects',
+        'subjects': 'subjects',
+        'subject': 'subjects',
+        'timetable_slots': 'timetable_slots',
+        'time_slots': 'timetable_slots',
+        'timeslots': 'timetable_slots',
+    }
+    DATASET_COLUMN_ALIASES = {
+        'facultyid': 'faculty_id',
+        'teacherid': 'faculty_id',
+        'facultyname': 'faculty_name',
+        'teachername': 'faculty_name',
+        'name': 'faculty_name',
+        'departmentcode': 'department',
+        'dept': 'department',
+        'deptcode': 'department',
+        'sem': 'semester',
+        'semesternumber': 'semester',
+        'sectionname': 'section',
+        'sectionid': 'section_id',
+        'batchid': 'batch_id',
+        'batchname': 'batch',
+        'subjectcode': 'subject_code',
+        'coursecode': 'subject_code',
+        'subjectname': 'subject_name',
+        'roomid': 'room_id',
+        'classroomid': 'room_id',
+        'roomnumber': 'room_number',
+        'classroomnumber': 'room_number',
+        'roomname': 'room_name',
+        'classroomname': 'room_name',
+        'roomtype': 'room_type',
+        'programid': 'program_id',
+        'programname': 'program_name',
+        'slotid': 'slot_id',
+        'starttime': 'start_time',
+        'endtime': 'end_time',
+        'maxhoursperweek': 'max_hours_per_week',
+        'theoryhours': 'theory_hours',
+        'labhours': 'lab_hours',
+        'tutorialhours': 'tutorial_hours',
+        'hoursperweek': 'hours_per_week',
+        'experienceyears': 'experience_years',
+        'studentcount': 'strength',
+        'strength': 'strength',
+        'hasprojector': 'has_projector',
+        'hassmartboard': 'has_smart_board',
+        'hasac': 'has_ac',
+        'isavailable': 'available',
+    }
+    DATASET_REQUIRED_COLUMNS = {
+        'batches': [('batch_id',), ('department',), ('semester',), ('section',), ('batch',)],
+        'classrooms': [('room_id',), ('room_number', 'room_name'), ('room_type',), ('capacity',)],
+        'faculty': [('faculty_id',), ('faculty_name',), ('department',)],
+        'faculty_availability': [('faculty_id',), ('day',), ('start_time',), ('end_time',), ('status',)],
+        'faculty_subject': [('faculty_id',), ('subject_code',)],
+        'programs': [('program_id',), ('department',), ('program_name',)],
+        'room_availability': [('room_id',), ('day',), ('start_time',), ('end_time',), ('status',)],
+        'sections': [('section_id',), ('department',), ('semester',), ('section',), ('strength',)],
+        'semester_subjects': [('semester',), ('subject_code',)],
+        'subjects': [('subject_code',), ('subject_name',), ('semester',), ('department',), ('credits',)],
+        'timetable_slots': [('slot_id',), ('start_time',), ('end_time',), ('duration',), ('type',)],
+    }
+    DATASET_PRIMARY_KEYS = {
+        'batches': ('batch_id',),
+        'classrooms': ('room_id',),
+        'faculty': ('faculty_id',),
+        'programs': ('program_id',),
+        'sections': ('section_id',),
+        'subjects': ('subject_code',),
+        'timetable_slots': ('slot_id',),
+    }
+    DATASET_INTEGER_FIELDS = {
+        'capacity',
+        'duration',
+        'floor',
+        'hours_per_week',
+        'max_hours_per_week',
+        'slot_order',
+        'strength',
+        'theory_hours',
+        'tutorial_hours',
+    }
+    DATASET_DECIMAL_FIELDS = {'credits', 'experience_years'}
+    DATASET_TIME_FIELDS = {'start_time', 'end_time'}
+    DATASET_BOOLEAN_FIELDS = {'available', 'has_ac', 'has_projector', 'has_smart_board', 'mandatory'}
+    DATASET_DISPLAY_COLUMNS = {
+        'batch_id': 'Batch_ID',
+        'faculty_id': 'Faculty_ID',
+        'subject_code': 'Subject_Code',
+        'room_id': 'Room_ID',
+        'section_id': 'Section_ID',
+        'program_id': 'Program_ID',
+        'lab_hours': 'Lab_Hours',
+    }
     REQUIRED_COLUMNS = [
         'department',
         'semester',
@@ -100,13 +223,6 @@ class ExcelTableParser:
         'faculty_email': 'teacher_email',
         'college_email': 'teacher_email',
         'email': 'teacher_email',
-        # NOTE: 'hours_per_week' is the canonical key everywhere downstream (it matches
-        # the Subject.hours_per_week DB column and the key _extract_subject_rows / the
-        # scheduler read). Previously 'weekly_hours', 'credits' and 'hours' were aliased
-        # to a DIFFERENT canonical key ('weekly_hours') that nothing ever looked up, so
-        # "Credits" / "Weekly Workload" columns were silently dropped and every subject
-        # fell back to a single default class. All workload-style headers now resolve to
-        # the same canonical key so the real value survives the import.
         'weekly_hours': 'hours_per_week',
         'weekly_workload': 'hours_per_week',
         'workload': 'hours_per_week',
@@ -148,6 +264,54 @@ class ExcelTableParser:
     }
 
     @classmethod
+    def _load_workbook(cls, workbook_path: str):
+        extension = os.path.splitext(workbook_path)[1].lower()
+        if extension == '.xls':
+            try:
+                import xlrd
+            except ImportError as exc:
+                raise ExcelParseError('Legacy .xls support is unavailable. Install the backend Excel dependencies and retry.') from exc
+
+            try:
+                source = xlrd.open_workbook(workbook_path)
+            except (OSError, xlrd.biffh.XLRDError, ValueError) as exc:
+                raise ExcelParseError('The uploaded .xls file is invalid or corrupted.') from exc
+
+            workbook = Workbook()
+            workbook.remove(workbook.active)
+            for source_sheet in source.sheets():
+                worksheet = workbook.create_sheet(source_sheet.name)
+                worksheet.sheet_state = 'hidden' if getattr(source_sheet, 'visibility', 0) else 'visible'
+                for row_index in range(source_sheet.nrows):
+                    for column_index in range(source_sheet.ncols):
+                        cell = source_sheet.cell(row_index, column_index)
+                        if cell.ctype in {xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK}:
+                            value = None
+                        elif cell.ctype == xlrd.XL_CELL_DATE:
+                            value = xlrd.xldate.xldate_as_datetime(cell.value, source.datemode)
+                        elif cell.ctype == xlrd.XL_CELL_BOOLEAN:
+                            value = bool(cell.value)
+                        elif cell.ctype == xlrd.XL_CELL_ERROR:
+                            value = f'Excel error {cell.value}'
+                        else:
+                            value = cell.value
+                        worksheet.cell(row_index + 1, column_index + 1, value)
+                for min_row, max_row, min_column, max_column in source_sheet.merged_cells:
+                    worksheet.merge_cells(
+                        start_row=min_row + 1,
+                        start_column=min_column + 1,
+                        end_row=max_row,
+                        end_column=max_column,
+                    )
+            source.release_resources()
+            return workbook
+
+        try:
+            return load_workbook(workbook_path, data_only=True, read_only=False)
+        except (BadZipFile, InvalidFileException, OSError, ValueError) as exc:
+            raise ExcelParseError('The uploaded Excel file is invalid or corrupted.') from exc
+
+    @classmethod
     def excel_to_csv_text(cls, workbook_path: str, selected_sheets: Optional[List[str]] = None) -> str:
         parsed = cls.parse_workbook(workbook_path, selected_sheets=selected_sheets)
         if parsed.get('errors'):
@@ -160,7 +324,7 @@ class ExcelTableParser:
 
     @classmethod
     def parse_workbook(cls, workbook_path: str, selected_sheets: Optional[List[str]] = None) -> Dict[str, object]:
-        workbook = load_workbook(workbook_path, data_only=True, read_only=True)
+        workbook = cls._load_workbook(workbook_path)
         selected_sheet_names = cls._normalize_selected_sheets(selected_sheets)
         parsed: Dict[str, object] = {
             'teachers': [],
@@ -209,10 +373,530 @@ class ExcelTableParser:
             elif sheet_kind == 'schedule':
                 parsed['schedule_rows'].extend(cls._extract_schedule_rows(rows))
 
+        if parsed.get('schedule_rows') and not parsed.get('subjects') and not parsed.get('sections') and not parsed.get('teachers') and not parsed.get('rooms') and not parsed.get('time_slots'):
+            parsed['schedule_plan'] = {
+                'sessions': parsed['schedule_rows'],
+                'errors': [],
+                'warnings': [],
+                'summary': {'total_sessions': len(parsed['schedule_rows'])},
+            }
+            parsed['message'] = f"Successfully detected {len(parsed['sheets'])} worksheet(s) and imported {len(parsed['schedule_rows'])} timetable assignment(s)."
+            workbook.close()
+            return parsed
+        return cls._finish_parse_workbook(parsed, workbook)
+
+    @classmethod
+    def parse_relational_workbook(cls, workbook_path: str, selected_sheets: Optional[List[str]] = None) -> Dict[str, object]:
+            workbook = cls._load_workbook(workbook_path)
+            selected_sheet_names = cls._normalize_selected_sheets(selected_sheets)
+            parsed: Dict[str, object] = {
+                'is_relational_workbook': False,
+                'sheets': [],
+                'data': {},
+                'errors': [],
+                'worksheet_counts': [],
+            }
+            seen_primary_keys = {}
+
+            try:
+                for worksheet in workbook.worksheets:
+                    if getattr(worksheet, 'sheet_state', 'visible') == 'hidden':
+                        continue
+                    if selected_sheet_names is not None and not cls._should_include_sheet(worksheet.title, selected_sheet_names):
+                        continue
+
+                    rows = cls._typed_sheet_values(worksheet)
+                    nonempty_rows = [
+                        (row_number, row)
+                        for row_number, row in enumerate(rows, start=1)
+                        if any(value is not None and str(value).strip() for value in row)
+                    ]
+                    if not nonempty_rows:
+                        continue
+
+                    canonical_sheet = cls._dataset_sheet_key(worksheet.title)
+                    sheet_info = {
+                        'name': worksheet.title,
+                        'key': canonical_sheet,
+                        'row_count': 0,
+                        'records': [],
+                    }
+                    parsed['sheets'].append(sheet_info)
+                    if canonical_sheet is None:
+                        parsed['worksheet_counts'].append({
+                            'name': worksheet.title,
+                            'record_count': max(0, len(nonempty_rows) - 1),
+                        })
+                        continue
+
+                    header_index, header_map, source_headers = cls._find_dataset_header(
+                        nonempty_rows,
+                        cls.DATASET_REQUIRED_COLUMNS[canonical_sheet],
+                    )
+                    missing_groups = [
+                        group for group in cls.DATASET_REQUIRED_COLUMNS[canonical_sheet]
+                        if not any(candidate in header_map for candidate in group)
+                    ]
+                    for group in missing_groups:
+                        missing_column = cls.DATASET_DISPLAY_COLUMNS.get(group[0], cls._dataset_display_column(group[0]))
+                        parsed['errors'].append(cls._dataset_error(
+                            worksheet.title,
+                            None,
+                            missing_column,
+                            None,
+                            f'Missing required column {missing_column} in {worksheet.title} worksheet.',
+                        ))
+                    if missing_groups:
+                        parsed['worksheet_counts'].append({'name': worksheet.title, 'record_count': 0})
+                        continue
+
+                    seen_keys = seen_primary_keys.setdefault(canonical_sheet, set())
+                    records = []
+                    for excel_row_number, row in nonempty_rows:
+                        if excel_row_number <= header_index:
+                            continue
+
+                        raw_values = {}
+                        values = {}
+                        for canonical_column, column_index in header_map.items():
+                            if column_index >= len(row):
+                                continue
+                            raw_value = row[column_index]
+                            source_header = source_headers[column_index]
+                            raw_values[source_header] = cls._json_safe_value(raw_value)
+                            normalized, error_message = cls._normalize_dataset_value(
+                                canonical_sheet,
+                                canonical_column,
+                                raw_value,
+                            )
+                            if error_message:
+                                parsed['errors'].append(cls._dataset_error(
+                                    worksheet.title,
+                                    excel_row_number,
+                                    source_header,
+                                    raw_value,
+                                    f'Invalid data type in {worksheet.title} worksheet, row {excel_row_number}, column {source_header}: {error_message}',
+                                ))
+                            values[canonical_column] = normalized
+
+                        for group in cls.DATASET_REQUIRED_COLUMNS[canonical_sheet]:
+                            required_field = next((candidate for candidate in group if candidate in header_map), group[0])
+                            value = values.get(required_field)
+                            if value is None or value == '':
+                                column_index = header_map.get(required_field)
+                                source_header = source_headers[column_index] if column_index is not None else cls._dataset_display_column(required_field)
+                                parsed['errors'].append(cls._dataset_error(
+                                    worksheet.title,
+                                    excel_row_number,
+                                    source_header,
+                                    None,
+                                    f'Missing required value in {worksheet.title} worksheet, row {excel_row_number}, column {source_header}.',
+                                ))
+
+                        if (
+                            canonical_sheet in {'faculty_availability', 'room_availability', 'timetable_slots'}
+                            and values.get('start_time')
+                            and values.get('end_time')
+                            and values['start_time'] >= values['end_time']
+                        ):
+                            parsed['errors'].append(cls._dataset_error(
+                                worksheet.title,
+                                excel_row_number,
+                                'End_Time',
+                                values['end_time'],
+                                f'End_Time must be later than Start_Time in {worksheet.title} worksheet, row {excel_row_number}.',
+                            ))
+
+                        duplicate_fields = cls.DATASET_PRIMARY_KEYS.get(canonical_sheet, ())
+                        if duplicate_fields and all(values.get(field) not in (None, '') for field in duplicate_fields):
+                            duplicate_key = tuple(str(values[field]).strip().casefold() for field in duplicate_fields)
+                            if duplicate_key in seen_keys:
+                                display = ', '.join(cls._dataset_display_column(field) for field in duplicate_fields)
+                                parsed['errors'].append(cls._dataset_error(
+                                    worksheet.title,
+                                    excel_row_number,
+                                    display,
+                                    ', '.join(str(values[field]) for field in duplicate_fields),
+                                    f'Duplicate {display} found in {worksheet.title} worksheet, row {excel_row_number}.',
+                                ))
+                            seen_keys.add(duplicate_key)
+
+                        records.append({
+                            'sheet_name': worksheet.title,
+                            'row_number': excel_row_number,
+                            'values': values,
+                            'raw_values': raw_values,
+                        })
+
+                    sheet_info['records'] = records
+                    sheet_info['row_count'] = len(records)
+                    parsed['data'].setdefault(canonical_sheet, []).extend(records)
+                    parsed['worksheet_counts'].append({
+                        'name': worksheet.title,
+                        'record_count': len(records),
+                    })
+
+                present_sheets = set(parsed['data'])
+                parsed['is_relational_workbook'] = bool(
+                    'programs' in present_sheets
+                    or (
+                        {'faculty', 'subjects', 'sections'} <= present_sheets
+                        and bool(present_sheets.intersection({
+                            'faculty_subject',
+                            'faculty_availability',
+                            'room_availability',
+                            'semester_subjects',
+                            'timetable_slots',
+                        }))
+                    )
+                )
+                if parsed['is_relational_workbook']:
+                    cls._validate_dataset_references(parsed)
+            finally:
+                workbook.close()
+
+            return parsed
+
+    @classmethod
+    def _dataset_sheet_key(cls, sheet_name: str) -> Optional[str]:
+            normalized = re.sub(r'[^a-z0-9]+', '_', str(sheet_name).strip().lower()).strip('_')
+            return cls.DATASET_SHEET_ALIASES.get(normalized)
+
+    @classmethod
+    def _find_dataset_header(cls, nonempty_rows, required_groups):
+            best_row = nonempty_rows[0][0]
+            best_headers = []
+            best_map = {}
+            best_score = -1
+
+            for row_number, row in nonempty_rows[:20]:
+                headers = [str(value).strip() if value is not None else '' for value in row]
+                header_map = {}
+                for column_index, header in enumerate(headers):
+                    normalized = re.sub(r'[^a-z0-9]+', '', header.lower())
+                    canonical = cls.DATASET_COLUMN_ALIASES.get(
+                        normalized,
+                        re.sub(r'[^a-z0-9]+', '_', header.lower()).strip('_'),
+                    )
+                    if canonical and canonical not in header_map:
+                        header_map[canonical] = column_index
+                score = sum(any(candidate in header_map for candidate in group) for group in required_groups)
+                if score > best_score:
+                    best_row, best_headers, best_map, best_score = row_number, headers, header_map, score
+                if score == len(required_groups):
+                    return row_number, header_map, headers
+
+            return best_row, best_map, best_headers
+
+    @classmethod
+    def _normalize_dataset_value(cls, sheet_key: str, field: str, value):
+            if value is None or (isinstance(value, str) and not value.strip()):
+                return None, None
+            if isinstance(value, float) and math.isnan(value):
+                return None, None
+            if field in cls.DATASET_TIME_FIELDS:
+                try:
+                    return cls._normalize_workbook_time(value), None
+                except (TypeError, ValueError, OverflowError) as exc:
+                    return None, f'expected a valid time such as HH:MM; received {value!r} ({exc})'
+            if field == 'semester':
+                if isinstance(value, bool):
+                    return None, f'expected a semester number; received {value!r}'
+                text = str(value).strip()
+                match = re.fullmatch(r'(?i)(?:semester|sem)\s*(\d+(?:\.0+)?)', text)
+                if match:
+                    text = match.group(1)
+                try:
+                    number = float(text)
+                except (TypeError, ValueError):
+                    return None, f'expected a semester number; received {value!r}'
+                if not number.is_integer():
+                    return None, f'expected a whole semester number; received {value!r}'
+                return str(int(number)), None
+            if field == 'lab_hours':
+                parsed_number, error = cls._normalize_number(value, allow_decimal=True)
+                if error:
+                    if isinstance(value, str) and re.fullmatch(r'\s*\d+(?:\.\d+)?\s*\*\s*', value):
+                        return value.strip(), None
+                    return None, error
+                return parsed_number, None
+            if field in cls.DATASET_INTEGER_FIELDS and not (
+                field == 'duration' and sheet_key == 'programs'
+            ):
+                return cls._normalize_number(value, allow_decimal=False)
+            if field in cls.DATASET_DECIMAL_FIELDS:
+                return cls._normalize_number(value, allow_decimal=True)
+            if field in cls.DATASET_BOOLEAN_FIELDS:
+                if isinstance(value, bool):
+                    return value, None
+                normalized = str(value).strip().lower()
+                if normalized in {'true', 'yes', 'y', '1'}:
+                    return True, None
+                if normalized in {'false', 'no', 'n', '0'}:
+                    return False, None
+                return None, f'expected TRUE/FALSE or Yes/No; received {value!r}'
+            if field == 'day':
+                day_aliases = {
+                    'mon': 'Monday', 'monday': 'Monday',
+                    'tue': 'Tuesday', 'tues': 'Tuesday', 'tuesday': 'Tuesday',
+                    'wed': 'Wednesday', 'wednesday': 'Wednesday',
+                    'thu': 'Thursday', 'thur': 'Thursday', 'thurs': 'Thursday', 'thursday': 'Thursday',
+                    'fri': 'Friday', 'friday': 'Friday',
+                    'sat': 'Saturday', 'saturday': 'Saturday',
+                    'sun': 'Sunday', 'sunday': 'Sunday',
+                }
+                day = day_aliases.get(str(value).strip().lower())
+                if not day:
+                    return None, f'expected a weekday name; received {value!r}'
+                return day, None
+            if field == 'status' and sheet_key in {'faculty_availability', 'room_availability'}:
+                status = str(value).strip().lower()
+                if status in {'available', 'true', 'yes', 'y', '1'}:
+                    return 'available', None
+                if status in {'unavailable', 'false', 'no', 'n', '0'}:
+                    return 'unavailable', None
+                return None, f'expected Available or Unavailable; received {value!r}'
+            if field == 'email':
+                email = str(value).strip()
+                if not re.fullmatch(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+                    return None, f'expected a valid email address; received {value!r}'
+                return email.lower(), None
+            if isinstance(value, (datetime, time)):
+                return cls._json_safe_value(value), None
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if float(value).is_integer():
+                    value = int(value)
+            return re.sub(r'\s+', ' ', str(value)).strip(), None
+
+    @staticmethod
+    def _normalize_number(value, allow_decimal):
+            if isinstance(value, bool):
+                return None, f'expected a numeric value; received {value!r}'
+            try:
+                number = float(str(value).strip())
+            except (TypeError, ValueError):
+                return None, f'expected a numeric value; received {value!r}'
+            if number != number or number in (float('inf'), float('-inf')):
+                return None, f'expected a finite numeric value; received {value!r}'
+            if number.is_integer():
+                return int(number), None
+            if allow_decimal:
+                return number, None
+            return None, f'expected a whole number; received {value!r}'
+
+    @staticmethod
+    def _normalize_workbook_time(value):
+            if isinstance(value, datetime):
+                return value.strftime('%H:%M')
+            if isinstance(value, time):
+                return value.strftime('%H:%M')
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if 0 <= float(value) < 1:
+                    total_minutes = round(float(value) * 24 * 60) % (24 * 60)
+                    return f'{total_minutes // 60:02d}:{total_minutes % 60:02d}'
+                if float(value).is_integer() and 0 <= int(value) <= 23:
+                    return f'{int(value):02d}:00'
+                raise ValueError('numeric Excel time is outside the supported range')
+            text = str(value).strip()
+            for pattern in ('%H:%M', '%H:%M:%S', '%I:%M %p', '%I:%M:%S %p'):
+                try:
+                    return datetime.strptime(text, pattern).strftime('%H:%M')
+                except ValueError:
+                    continue
+            raise ValueError('unrecognized time')
+
+    @staticmethod
+    def _json_safe_value(value):
+            if isinstance(value, (datetime, time)):
+                return value.isoformat()
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                return value
+            return str(value)
+
+    @staticmethod
+    def _dataset_display_column(field: str) -> str:
+            return '_'.join(part.capitalize() for part in field.split('_'))
+
+    @staticmethod
+    def _dataset_error(sheet, row, column, value, message, suggestion=None):
+            error = {
+                'sheet': sheet,
+                'row': row,
+                'column': column,
+                'value': ExcelTableParser._json_safe_value(value),
+                'message': message,
+            }
+            if suggestion:
+                error['suggestion'] = suggestion
+            return error
+
+    @staticmethod
+    def _reference_key(value):
+            if value is None:
+                return ''
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                if math.isfinite(float(value)) and float(value).is_integer():
+                    value = int(value)
+            return re.sub(r'\s+', ' ', str(value)).strip().casefold()
+
+    @classmethod
+    def _reference_suggestion(cls, value, candidates, display_column):
+            candidate_values = {
+                cls._reference_key(candidate): str(candidate).strip()
+                for candidate in candidates
+                if candidate not in (None, '')
+            }
+            key = cls._reference_key(value)
+            matches = get_close_matches(key, list(candidate_values), n=2, cutoff=0.82)
+            if len(matches) == 1:
+                return (
+                    f"Verify whether '{candidate_values[matches[0]]}' is the intended "
+                    f"{display_column}; no automatic remapping was made."
+                )
+            return (
+                f"Use a verified {display_column} from the referenced worksheet; "
+                'no automatic remapping was made.'
+            )
+
+    @classmethod
+    def _validate_dataset_references(cls, parsed):
+            data = parsed['data']
+            def reference_values(records, field):
+                return {
+                    cls._reference_key(record['values'].get(field)): record['values'].get(field)
+                    for record in records
+                    if record['values'].get(field) not in (None, '')
+                }
+
+            faculty_ids = reference_values(data.get('faculty', []), 'faculty_id')
+            subject_codes = reference_values(data.get('subjects', []), 'subject_code')
+            room_ids = reference_values(data.get('classrooms', []), 'room_id')
+            section_ids = reference_values(data.get('sections', []), 'section_id')
+            batch_ids = reference_values(data.get('batches', []), 'batch_id')
+            batch_codes = reference_values(data.get('batches', []), 'batch')
+            program_ids = reference_values(data.get('programs', []), 'program_id')
+            section_keys = {
+                (
+                    cls._reference_key(record['values'].get('department')),
+                    cls._reference_key(record['values'].get('semester')),
+                    cls._reference_key(record['values'].get('section')),
+                )
+                for record in data.get('sections', [])
+            }
+            checks = (
+                ('faculty_subject', 'faculty_id', faculty_ids, 'Faculty_ID'),
+                ('faculty_subject', 'subject_code', subject_codes, 'Subject_Code'),
+                ('faculty_availability', 'faculty_id', faculty_ids, 'Faculty_ID'),
+                ('room_availability', 'room_id', room_ids, 'Room_ID'),
+                ('semester_subjects', 'subject_code', subject_codes, 'Subject_Code'),
+                ('batches', 'section', section_keys, 'Section'),
+            )
+            for sheet_key, field, valid_values, display_column in checks:
+                for record in data.get(sheet_key, []):
+                    value = record['values'].get(field)
+                    if value in (None, ''):
+                        continue
+                    if field == 'section' and sheet_key == 'batches':
+                        section_key = (
+                            cls._reference_key(record['values'].get('department')),
+                            cls._reference_key(record['values'].get('semester')),
+                            cls._reference_key(value),
+                        )
+                        is_valid = section_key in valid_values
+                    else:
+                        is_valid = cls._reference_key(value) in valid_values
+                    if not is_valid:
+                        actual_sheet = record.get('sheet_name', sheet_key)
+                        row_number = record['row_number']
+                        message = (
+                            f'Unknown {display_column} {value} in {actual_sheet} worksheet, row {row_number}.'
+                        )
+                        if field == 'subject_code' and sheet_key == 'faculty_subject':
+                            suggestion = (
+                                'Add this subject to the subjects worksheet if it is valid, or map this cell '
+                                'to a verified Subject_Code already listed there. No safe mapping was found; '
+                                'the value was not changed.'
+                            )
+                        elif field == 'section' and sheet_key == 'batches':
+                            suggestion = cls._reference_suggestion(
+                                value,
+                                (
+                                    section['values'].get('section')
+                                    for section in data.get('sections', [])
+                                ),
+                                display_column,
+                            )
+                        else:
+                            suggestion = cls._reference_suggestion(value, valid_values.values(), display_column)
+                        parsed['errors'].append(cls._dataset_error(
+                            actual_sheet,
+                            row_number,
+                            display_column,
+                            value,
+                            message,
+                            suggestion,
+                        ))
+
+            for sheet_key, records in data.items():
+                for record in records:
+                    for field, valid_values, display_column in (
+                        ('faculty_id', faculty_ids, 'Faculty_ID'),
+                        ('subject_code', subject_codes, 'Subject_Code'),
+                        ('room_id', room_ids, 'Room_ID'),
+                        ('section_id', section_ids, 'Section_ID'),
+                        ('batch_id', batch_ids, 'Batch_ID'),
+                        ('program_id', program_ids, 'Program_ID'),
+                    ):
+                        if field not in record['values'] or sheet_key == {
+                            'faculty_id': 'faculty',
+                            'subject_code': 'subjects',
+                            'room_id': 'classrooms',
+                            'section_id': 'sections',
+                            'batch_id': 'batches',
+                            'program_id': 'programs',
+                        }[field]:
+                            continue
+                        if (sheet_key, field) in {
+                            ('faculty_subject', 'faculty_id'),
+                            ('faculty_subject', 'subject_code'),
+                            ('faculty_availability', 'faculty_id'),
+                            ('room_availability', 'room_id'),
+                            ('semester_subjects', 'subject_code'),
+                        }:
+                            continue
+                        value = record['values'].get(field)
+                        if value in (None, '') or cls._reference_key(value) in valid_values:
+                            continue
+                        actual_sheet = record.get('sheet_name', sheet_key)
+                        parsed['errors'].append(cls._dataset_error(
+                            actual_sheet,
+                            record['row_number'],
+                            display_column,
+                            value,
+                            f'Unknown {display_column} {value} in {actual_sheet} worksheet, row {record["row_number"]}.',
+                            cls._reference_suggestion(value, valid_values.values(), display_column),
+                        ))
+
+                    batch_value = record['values'].get('batch')
+                    if sheet_key != 'batches' and batch_value not in (None, ''):
+                        if cls._reference_key(batch_value) not in batch_codes:
+                            actual_sheet = record.get('sheet_name', sheet_key)
+                            parsed['errors'].append(cls._dataset_error(
+                                actual_sheet,
+                                record['row_number'],
+                                'Batch',
+                                batch_value,
+                                f'Unknown Batch {batch_value} in {actual_sheet} worksheet, row {record["row_number"]}.',
+                                cls._reference_suggestion(batch_value, batch_codes.values(), 'Batch'),
+                            ))
+
+    @classmethod
+    def _finish_parse_workbook(cls, parsed: Dict[str, object], workbook) -> Dict[str, object]:
         if not parsed['teachers'] and not parsed['subjects'] and not parsed['departments'] and not parsed['sections'] and not parsed['rooms'] and not parsed['time_slots'] and not parsed['schedule_rows']:
-            if selected_sheet_names is not None:
-                parsed['errors'].append('No recognizable timetable data was found in the selected worksheet(s).')
-                parsed['message'] = 'No recognizable timetable data was found in the selected worksheet(s). Choose different sheets or import the full workbook.'
+            if workbook.worksheets:
+                missing_sheet = workbook.worksheets[0].title
+                parsed['errors'].append(f"Sheet '{missing_sheet}' does not contain the required timetable columns (department, semester, section, teacher, subject, room, day, start_time, end_time).")
+                parsed['message'] = f"Sheet '{missing_sheet}' does not contain the required timetable columns (department, semester, section, teacher, subject, room, day, start_time, end_time)."
             else:
                 parsed['errors'].append('No recognizable timetable data was found in the workbook.')
                 parsed['message'] = 'No recognizable timetable data was found. Add sheets with teachers, subjects, departments, sections, rooms, time slots, or timetable assignments.'
@@ -220,6 +904,7 @@ class ExcelTableParser:
             return parsed
 
         cls._apply_relationship_data(parsed)
+        cls._seed_missing_data_from_schedule_rows(parsed)
 
         if not parsed['departments']:
             parsed['departments'].append({'name': 'CSE', 'code': 'CSE'})
@@ -262,6 +947,59 @@ class ExcelTableParser:
         return not selected_sheets or normalized_sheet_name in selected_sheets
 
     @classmethod
+    def _seed_missing_data_from_schedule_rows(cls, parsed: Dict[str, object]) -> None:
+        schedule_rows = parsed.get('schedule_rows', [])
+        if not schedule_rows:
+            return
+
+        if not parsed.get('subjects'):
+            by_subject: Dict[str, Dict[str, str]] = {}
+            for row in schedule_rows:
+                code = (row.get('subject_code') or row.get('subject') or '').strip()
+                name = (row.get('subject_name') or row.get('subject') or code or 'Subject').strip()
+                if not code and not name:
+                    continue
+                key = (code or name).lower()
+                if key not in by_subject:
+                    by_subject[key] = {
+                        'code': code or name,
+                        'name': name or code,
+                        'department': row.get('department') or 'CSE',
+                        'semester': cls._normalize_semester(row.get('semester') or ''),
+                        'hours_per_week': '1',
+                        'requires_lab': 'false',
+                        'teacher': row.get('teacher') or '',
+                    }
+                else:
+                    by_subject[key]['teacher'] = by_subject[key].get('teacher') or row.get('teacher') or ''
+                    by_subject[key]['department'] = by_subject[key].get('department') or row.get('department') or 'CSE'
+            parsed['subjects'] = list(by_subject.values())
+
+        if not parsed.get('sections'):
+            by_section: Dict[str, Dict[str, str]] = {}
+            for row in schedule_rows:
+                section_name = (row.get('section') or '').strip()
+                if not section_name:
+                    continue
+                dept = (row.get('department') or 'CSE').strip()
+                semester = cls._normalize_semester(row.get('semester') or '3')
+                key = (dept.lower(), semester, section_name.lower())
+                if key not in by_section:
+                    by_section[key] = {'name': section_name, 'department': dept, 'semester': semester}
+            parsed['sections'] = list(by_section.values())
+
+        if not parsed.get('teachers'):
+            seen = set()
+            teachers = []
+            for row in schedule_rows:
+                teacher_name = (row.get('teacher') or '').strip()
+                if not teacher_name or teacher_name.lower() in seen:
+                    continue
+                seen.add(teacher_name.lower())
+                teachers.append({'name': teacher_name, 'department': row.get('department') or 'CSE', 'email': ''})
+            parsed['teachers'] = teachers
+
+    @classmethod
     def build_schedule_plan(cls, parsed: Dict[str, object]) -> Dict[str, object]:
         departments = parsed.get('departments', []) or []
         sections = parsed.get('sections', []) or []
@@ -291,8 +1029,6 @@ class ExcelTableParser:
         teacher_pool = [teacher for teacher in teachers if teacher.get('name')]
         lecture_rooms = [room for room in rooms if str(room.get('room_type', 'lecture')).lower() != 'lab']
         lab_rooms = [room for room in rooms if str(room.get('room_type', 'lecture')).lower() == 'lab']
-        # Ordered by slot_order (falling back to declaration order) so "consecutive"
-        # below means truly adjacent teaching slots, not just adjacent list entries.
         ordered_time_slots = sorted(
             time_slots, key=lambda slot: cls._safe_int(slot.get('slot_order'), default=time_slots.index(slot))
         )
@@ -323,8 +1059,6 @@ class ExcelTableParser:
                 batch = subject.get('batch') or section_batch
                 is_lab = str(subject.get('requires_lab') or '').lower() in {'true', '1', 'yes', 'lab', 'practical'}
 
-                # Every required class must be allocated: total weekly hours come from
-                # credits/weekly workload, never a single default class.
                 required_hours = max(1, cls._safe_int(subject.get('hours_per_week'), default=1))
 
                 if is_lab:
@@ -341,9 +1075,7 @@ class ExcelTableParser:
                             'no two consecutive time slots are available (labs must run 2 consecutive hours).'
                         )
                         continue
-                    # Every lab is exactly 2 consecutive hours; a 4-hour lab becomes two
-                    # separate 2-hour sessions rather than one merged block.
-                    lab_session_count = -(-required_hours // 2)  # ceil division
+                    lab_session_count = -(-required_hours // 2)
                     if required_hours % 2:
                         warnings.append(
                             f"Lab '{subject_display}' has an odd weekly workload ({required_hours}h); "
@@ -422,7 +1154,6 @@ class ExcelTableParser:
 
     @staticmethod
     def _consecutive_slot_pairs(ordered_time_slots: List[Dict[str, str]]) -> List[tuple]:
-        """Pairs of back-to-back slots with no gap (e.g. lunch/short break) between them."""
         pairs = []
         for first, second in zip(ordered_time_slots, ordered_time_slots[1:]):
             if first.get('end_time') and first.get('end_time') == second.get('start_time'):
@@ -431,7 +1162,6 @@ class ExcelTableParser:
 
     @classmethod
     def _next_available_slot(cls, days, time_slots, rooms, teacher_name, section_name, department, semester, start_index, occupied):
-        """Select a deterministic free teacher, section, and room slot for generated plans."""
         room_choices = rooms or [{'room_number': cls.PLACEHOLDERS['room']}]
         for offset in range(len(days) * len(time_slots) * len(room_choices)):
             position = start_index + offset
@@ -447,16 +1177,11 @@ class ExcelTableParser:
             if not occupied.intersection(keys):
                 occupied.update(keys)
                 return day, slot, room
-        # The importer performs a final conflict-resolution pass; this fallback keeps large datasets importable.
         slot = time_slots[start_index % len(time_slots)]
         return days[start_index % len(days)], slot, room_choices[start_index % len(room_choices)].get('room_number')
 
     @classmethod
     def _next_available_lab_slot(cls, days, consecutive_pairs, rooms, teacher_name, section_name, department, semester, start_index, occupied):
-        """Find a free teacher/room/section combination across BOTH hours of a consecutive
-        slot pair. Returns None (instead of guessing) when no such combination exists, so
-        the caller can report why the lab could not be placed rather than silently dropping
-        it or splitting it across a single, non-consecutive hour."""
         room_choices = rooms or [{'room_number': cls.PLACEHOLDERS['room']}]
         total_combinations = len(days) * len(consecutive_pairs) * len(room_choices)
         for offset in range(total_combinations):
@@ -503,7 +1228,6 @@ class ExcelTableParser:
 
     @classmethod
     def _apply_relationship_data(cls, parsed: Dict[str, object]) -> None:
-        """Connect normalized resource sheets used by common multi-sheet timetable datasets."""
         teacher_by_id = {
             teacher.get('faculty_id'): teacher.get('name')
             for teacher in parsed.get('teachers', [])
@@ -588,35 +1312,24 @@ class ExcelTableParser:
         return 'unknown'
 
     @classmethod
-    def _sheet_values(cls, worksheet) -> List[List[str]]:
-        values: List[List[str]] = []
-        rows = list(worksheet.iter_rows(values_only=False))
-        # Preserve row positions and blank lines so importers can report
-        # exact line numbers and handle empty/placeholder rows explicitly.
-        for row in rows:
-            cleaned = [cls._clean_cell(cell.value) for cell in row]
-            values.append(cleaned)
-        return values
-
-    @staticmethod
-    def _clean_cell(value) -> str:
-        if value is None:
-            return ''
-        if isinstance(value, time):
-            return value.strftime('%H:%M')
-        if isinstance(value, datetime):
-            return value.strftime('%H:%M')
-        return str(value).strip()
-
-    @classmethod
     def _detect_sheet_kind(cls, rows: List[List[str]], sheet_name: str) -> str:
         normalized_name = cls._normalize_header(sheet_name)
-        # Dataset workbooks often use concise sheet names whose headers overlap.
-        # Prefer those explicit names before applying broad header/keyword heuristics.
         if 'teacher_subject' in normalized_name or 'faculty_subject' in normalized_name:
             return 'unknown'
         if 'availability' in normalized_name or 'constraint' in normalized_name:
             return 'unknown'
+
+        schedule_columns = {
+            'department', 'semester', 'section', 'teacher', 'subject', 'room', 'day', 'start_time', 'end_time'
+        }
+        header_map = cls._find_header_map(rows, schedule_columns)
+        if header_map and schedule_columns.issubset(set(header_map)):
+            return 'schedule'
+
+        combined_header_map = cls._find_header_map(rows, {'teacher', 'subject', 'department', 'semester'})
+        if combined_header_map and {'teacher', 'subject', 'department', 'semester'} <= set(combined_header_map):
+            return 'schedule'
+
         if 'batch' in normalized_name or 'section' in normalized_name:
             return 'sections'
         if 'workload' in normalized_name or 'subject' in normalized_name:
@@ -705,7 +1418,6 @@ class ExcelTableParser:
 
     @classmethod
     def _infer_subject_semester(cls, subject: Dict[str, str]) -> str:
-        """Infer semester from common subject codes when workload sheets omit it."""
         code = str(subject.get('code') or subject.get('name') or '').strip().upper()
         if not code:
             return ''
@@ -785,34 +1497,80 @@ class ExcelTableParser:
             {'department', 'semester', 'section', 'teacher', 'subject', 'code', 'room', 'day',
              'start_time', 'end_time', 'batch'},
         )
-        if not header_map:
-            return []
+        if header_map and {'department', 'semester', 'section', 'teacher', 'subject', 'room', 'day', 'start_time', 'end_time'} <= set(header_map):
+            return cls._extract_standard_schedule_rows(rows, header_map)
+
+        combined_header_map = cls._find_header_map(
+            rows,
+            {'teacher', 'subject', 'department', 'semester', 'hours_per_week', 'room', 'classroom_name'}
+        )
+        if combined_header_map and {'teacher', 'subject', 'department', 'semester'} <= set(combined_header_map):
+            return cls._extract_combined_schedule_rows(rows, combined_header_map)
+
+        return []
+
+    @classmethod
+    def _extract_standard_schedule_rows(cls, rows: List[List[str]], header_map: Dict[str, object]) -> List[Dict[str, str]]:
         output: List[Dict[str, str]] = []
         for row in rows[header_map['header_index'] + 1:]:
             if not any(cell.strip() for cell in row):
                 continue
             subject_name = cls._get_value(row, header_map, 'subject')
             subject_code = cls._get_value(row, header_map, 'code')
-            output.append({
-                'department': cls._get_value(row, header_map, 'department'),
-                'semester': cls._get_value(row, header_map, 'semester'),
-                'section': cls._get_value(row, header_map, 'section'),
-                'teacher': cls._get_value(row, header_map, 'teacher'),
-                # 'subject' keeps its original meaning (whatever the importer already
-                # expects there) so existing consumers don't break; the code/name are
-                # additionally exposed as their own fields, and as a combined display
-                # value, so nothing is lost even if a downstream consumer only reads
-                # one of the three.
-                'subject': subject_name or subject_code,
-                'subject_code': subject_code,
-                'subject_name': subject_name,
-                'subject_display': cls._combine_subject_display(subject_code, subject_name),
-                'batch': cls._get_value(row, header_map, 'batch'),
-                'room': cls._get_value(row, header_map, 'room'),
-                'day': cls._get_value(row, header_map, 'day'),
-                'start_time': cls._get_value(row, header_map, 'start_time'),
-                'end_time': cls._get_value(row, header_map, 'end_time'),
-            })
+            batch_value = cls._get_value(row, header_map, 'batch')
+            batches = [b.strip() for b in re.split(r'[,;/|]+', batch_value) if b.strip()] if batch_value else ['']
+            if batch_value:
+                named_batches = [b for b in batches if re.fullmatch(r'(?i)B[1-9][0-9]*', b)]
+                batches = named_batches or batches
+            for batch in batches:
+                output.append({
+                    'department': cls._get_value(row, header_map, 'department'),
+                    'semester': cls._get_value(row, header_map, 'semester'),
+                    'section': cls._get_value(row, header_map, 'section'),
+                    'teacher': cls._get_value(row, header_map, 'teacher'),
+                    'subject': subject_name or subject_code,
+                    'subject_code': subject_code,
+                    'subject_name': subject_name,
+                    'subject_display': cls._combine_subject_display(subject_code, subject_name),
+                    'batch': batch,
+                    'room': cls._get_value(row, header_map, 'room'),
+                    'day': cls._get_value(row, header_map, 'day'),
+                    'start_time': cls._get_value(row, header_map, 'start_time'),
+                    'end_time': cls._get_value(row, header_map, 'end_time'),
+                })
+        return output
+
+    @classmethod
+    def _extract_combined_schedule_rows(cls, rows: List[List[str]], header_map: Dict[str, object]) -> List[Dict[str, str]]:
+        output: List[Dict[str, str]] = []
+        for row in rows[header_map['header_index'] + 1:]:
+            if not any(cell.strip() for cell in row):
+                continue
+            teacher_name = cls._get_value(row, header_map, 'teacher', 'faculty_name')
+            subject_name = cls._get_value(row, header_map, 'subject', 'course_name', 'course')
+            department = cls._get_value(row, header_map, 'department', 'dept')
+            semester = cls._normalize_semester(cls._get_value(row, header_map, 'semester'))
+            section = cls._get_value(row, header_map, 'section', 'class', 'class_section') or 'A'
+            room = cls._get_value(row, header_map, 'room', 'classroom_name', 'room_name') or '101'
+            if not teacher_name or not subject_name or not department or not semester:
+                continue
+            hours = cls._safe_int(cls._get_value(row, header_map, 'hours_per_week', 'weekly_hours', 'workload'), default=1)
+            for _ in range(max(1, hours)):
+                output.append({
+                    'department': department,
+                    'semester': semester,
+                    'section': section,
+                    'teacher': teacher_name,
+                    'subject': subject_name,
+                    'subject_code': '',
+                    'subject_name': subject_name,
+                    'subject_display': subject_name,
+                    'batch': '',
+                    'room': room,
+                    'day': 'Monday',
+                    'start_time': '09:00',
+                    'end_time': '10:00',
+                })
         return output
 
     @staticmethod
@@ -830,7 +1588,6 @@ class ExcelTableParser:
 
     @staticmethod
     def _combine_subject_display(code: str, name: str) -> str:
-        """Build the 'CODE - Name' label used for timetable cells, Excel and PDF exports."""
         code = (code or '').strip()
         name = (name or '').strip()
         if code and name:
@@ -890,3 +1647,45 @@ class ExcelTableParser:
         writer.writeheader()
         writer.writerows(rows)
         return buffer.getvalue()
+
+    @classmethod
+    def _sheet_values(cls, worksheet) -> List[List[str]]:
+        values: List[List[str]] = []
+        rows = list(worksheet.iter_rows(values_only=False))
+        merged_values = {}
+        merged_ranges = getattr(getattr(worksheet, 'merged_cells', None), 'ranges', ())
+        for merged_range in merged_ranges:
+            anchor = worksheet.cell(merged_range.min_row, merged_range.min_col).value
+            if anchor is not None:
+                for row_number in range(merged_range.min_row, merged_range.max_row + 1):
+                    for column_number in range(merged_range.min_col, merged_range.max_col + 1):
+                        merged_values[(row_number, column_number)] = cls._clean_cell(anchor)
+        for row in rows:
+            cleaned = []
+            for cell in row:
+                merged = merged_values.get((cell.row, cell.column))
+                cleaned.append(merged if merged is not None else cls._clean_cell(cell.value))
+            values.append(cleaned)
+        return values
+
+    @staticmethod
+    def _typed_sheet_values(worksheet) -> List[List[object]]:
+        rows = [list(row) for row in worksheet.iter_rows(values_only=True)]
+        for merged_range in getattr(getattr(worksheet, 'merged_cells', None), 'ranges', ()):
+            anchor = worksheet.cell(merged_range.min_row, merged_range.min_col).value
+            if anchor is None:
+                continue
+            for row_index in range(merged_range.min_row - 1, merged_range.max_row):
+                for column_index in range(merged_range.min_col - 1, merged_range.max_col):
+                    rows[row_index][column_index] = anchor
+        return rows
+
+    @staticmethod
+    def _clean_cell(value) -> str:
+        if value is None:
+            return ''
+        if isinstance(value, time):
+            return value.strftime('%H:%M')
+        if isinstance(value, datetime):
+            return value.strftime('%H:%M')
+        return str(value).strip()

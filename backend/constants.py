@@ -3,6 +3,29 @@ Global constants for the timetable scheduling system.
 Centralizes magic numbers and hardcoded values for easy configuration.
 """
 
+from datetime import time as datetime_time
+
+# ============================================================================
+# BREAK/LUNCH TIME CONSTANTS - DO NOT CHANGE
+# ============================================================================
+BREAK_TIMES = {
+    'short_break': {
+        'start': datetime_time(11, 0),
+        'end': datetime_time(11, 20),
+        'name': 'Short Break'
+    },
+    'lunch': {
+        'start': datetime_time(13, 20),
+        'end': datetime_time(14, 0),
+        'name': 'Lunch Break'
+    },
+    'lunch_break': {
+        'start': datetime_time(13, 20),
+        'end': datetime_time(14, 0),
+        'name': 'Lunch Break'
+    }
+}
+
 # ============================================================================
 # SCHEDULING ALGORITHM PARAMETERS
 # ============================================================================

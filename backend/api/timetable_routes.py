@@ -61,6 +61,7 @@ def _serialize_timetable(timetable, session_filter=None):
             'secondary_teacher_id': getattr(session, 'secondary_teacher_id', None),
             'section': session.section.name if session.section else None,
             'section_id': session.section_id,
+            'batch': getattr(session, 'batch', None) or '',
             'room': session.room.room_number if session.room else None,
             'room_type': session.room.room_type if session.room else None,
             'is_lab': is_lab,

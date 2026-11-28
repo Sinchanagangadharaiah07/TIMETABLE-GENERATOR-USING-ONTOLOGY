@@ -28,11 +28,13 @@ class Config:
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'jwt-secret-key-change-in-production')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
+    REPORT_HARD_WEIGHT = 0.8
+    REPORT_SOFT_WEIGHT = 0.2
     
     # File upload
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB
     UPLOAD_FOLDER = 'uploads'
-    ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xlsm'}
+    ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xlsm', 'xls'}
     DEFAULT_BULK_USER_PASSWORD = os.getenv('DEFAULT_BULK_USER_PASSWORD', 'Default@123')
     PASSWORD_RESET_FRONTEND_URL = os.getenv(
         'PASSWORD_RESET_FRONTEND_URL',

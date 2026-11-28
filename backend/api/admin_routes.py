@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from api.utils import get_current_user, log_audit, require_admin, require_role
 from extensions import db
-from models.db_models import ClassSession, Department, Section, Semester, Timetable, User
+from models.db_models import ClassSession, Department, Room, Section, Semester, Subject, Timetable, User
 
 admin_bp = Blueprint('admin', __name__)
 EMAIL_PATTERN = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -166,39 +166,31 @@ def _get_dashboard_stats(institution_id):
     total_sections = Section.query.join(Section.semester).filter(
         Semester.institution_id == institution_id
     ).count()
+    total_semesters = Semester.query.filter_by(institution_id=institution_id).count()
+    total_subjects = db.session.query(Subject).join(Subject.department).filter(
+        Department.institution_id == institution_id
+    ).count()
+    total_rooms = Room.query.filter_by(institution_id=institution_id).count()
+    total_lab_rooms = Room.query.filter_by(institution_id=institution_id, room_type='lab').count()
+    total_active_users = User.query.filter_by(institution_id=institution_id, is_active=True).count()
 
-    timetable_sections_query = db.session.query(
-        Timetable.id,
-        ClassSession.section_id,
-    ).join(
-        ClassSession,
-        Timetable.id == ClassSession.timetable_id,
-    ).filter(
-        Timetable.institution_id == institution_id,
-        ClassSession.is_scheduled == True,
-        ClassSession.section_id.isnot(None),
-    ).distinct()
-    total_timetables = timetable_sections_query.count()
-
-    active_timetables = db.session.query(
-        Timetable.id,
-        ClassSession.section_id,
-    ).join(
-        ClassSession,
-        Timetable.id == ClassSession.timetable_id,
-    ).filter(
-        Timetable.institution_id == institution_id,
-        Timetable.is_active == True,
-        ClassSession.is_scheduled == True,
-        ClassSession.section_id.isnot(None),
-    ).distinct().count()
+    total_timetables = Timetable.query.filter_by(institution_id=institution_id).count()
+    active_timetables = Timetable.query.filter_by(
+        institution_id=institution_id,
+        is_active=True,
+    ).count()
 
     return {
         'totalDepartments': total_departments,
         'totalTeachers': total_teachers,
         'totalSections': total_sections,
+        'totalSemesters': total_semesters,
+        'totalSubjects': total_subjects,
+        'totalRooms': total_rooms,
+        'totalLabRooms': total_lab_rooms,
         'totalTimetables': total_timetables,
         'activeTimetables': active_timetables,
+        'totalActiveUsers': total_active_users,
     }
 
 

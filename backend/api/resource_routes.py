@@ -1,4 +1,5 @@
 import os
+import json
 import uuid
 from datetime import datetime
 from datetime import date
@@ -14,6 +15,7 @@ from csv_handler.uploader import CSVUploader
 from csv_handler.unified_importer import CSVImportError, UnifiedCSVImporter
 from extensions import db
 from models.db_models import CSVUploadLog, ClassSession, Room, TimeSlot
+from ontology.synchronizer import OntologySynchronizer
 
 resource_bp = Blueprint('resource', __name__)
 
@@ -408,10 +410,10 @@ def upload_csv():
 
     filename_lower = uploaded_file.filename.lower()
     is_csv_upload = filename_lower.endswith('.csv')
-    is_excel_upload = filename_lower.endswith('.xlsx') or filename_lower.endswith('.xlsm')
+    is_excel_upload = filename_lower.endswith(('.xlsx', '.xlsm', '.xls'))
     is_image_upload = ImageTableParser.is_supported_image(uploaded_file.filename)
     if not is_csv_upload and not is_excel_upload and not is_image_upload:
-        return jsonify({'error': 'Only .csv, .xlsx, .xlsm, .png, .jpg, .jpeg, .webp, .bmp, .tif, and .tiff files are supported'}), 400
+        return jsonify({'error': 'Only .csv, .xlsx, .xlsm, .xls, .png, .jpg, .jpeg, .webp, .bmp, .tif, and .tiff files are supported'}), 400
 
     upload_folder = os.path.join(current_app.root_path, current_app.config.get('UPLOAD_FOLDER', 'uploads'))
     os.makedirs(upload_folder, exist_ok=True)
@@ -433,21 +435,45 @@ def upload_csv():
     )
     db.session.add(upload_log)
 
+    relational_dataset = None
     try:
         detected_sheets = []
         if is_image_upload:
             csv_content = ImageTableParser.image_to_csv_text(saved_path)
         elif is_excel_upload:
-            parsed_workbook = ExcelTableParser.parse_workbook(saved_path, selected_sheets=selected_sheets)
-            if parsed_workbook.get('errors'):
-                raise ExcelParseError(parsed_workbook['message'])
-            detected_sheets = [sheet.get('name') for sheet in parsed_workbook.get('sheets', []) if sheet.get('name')]
-            if parsed_workbook.get('schedule_rows'):
-                csv_content = ExcelTableParser._to_csv(parsed_workbook['schedule_rows'])
-            elif parsed_workbook.get('schedule_plan', {}).get('sessions'):
-                csv_content = ExcelTableParser._to_csv(parsed_workbook['schedule_plan']['sessions'])
+            relational_dataset = ExcelTableParser.parse_relational_workbook(
+                saved_path,
+                selected_sheets=selected_sheets,
+            )
+            if relational_dataset.get('is_relational_workbook'):
+                detected_sheets = [
+                    sheet.get('name')
+                    for sheet in relational_dataset.get('sheets', [])
+                    if sheet.get('name')
+                ]
+                if relational_dataset.get('errors'):
+                    validation_errors = relational_dataset['errors']
+                    upload_log.status = 'failed'
+                    upload_log.error_message = json.dumps(validation_errors, ensure_ascii=False)
+                    db.session.commit()
+                    return jsonify({
+                        'error': 'Workbook validation failed. Correct the listed issues and upload again.',
+                        'errors': validation_errors,
+                        'file_name': safe_name,
+                        'detected_sheets': detected_sheets,
+                        'worksheet_counts': relational_dataset.get('worksheet_counts', []),
+                    }), 422
             else:
-                raise ExcelParseError('No timetable sessions could be generated from the selected worksheet(s).')
+                parsed_workbook = ExcelTableParser.parse_workbook(saved_path, selected_sheets=selected_sheets)
+                if parsed_workbook.get('errors'):
+                    raise ExcelParseError(parsed_workbook['message'])
+                detected_sheets = [sheet.get('name') for sheet in parsed_workbook.get('sheets', []) if sheet.get('name')]
+                if parsed_workbook.get('schedule_rows'):
+                    csv_content = ExcelTableParser._to_csv(parsed_workbook['schedule_rows'])
+                elif parsed_workbook.get('schedule_plan', {}).get('sessions'):
+                    csv_content = ExcelTableParser._to_csv(parsed_workbook['schedule_plan']['sessions'])
+                else:
+                    raise ExcelParseError('No timetable sessions could be generated from the selected worksheet(s).')
         else:
             with open(saved_path, 'r', encoding='utf-8-sig') as csv_file:
                 csv_content = csv_file.read()
@@ -467,12 +493,103 @@ def upload_csv():
         db.session.commit()
         return jsonify({'error': str(exc)}), 400
     except Exception as exc:  # pragma: no cover - defensive safeguard
+        current_app.logger.exception('Unexpected workbook parsing failure for %s', safe_name)
         upload_log.status = 'failed'
-        upload_log.error_message = f'Unable to process the uploaded file: {exc}'
+        upload_log.error_message = 'Workbook parsing failed unexpectedly.'
         db.session.commit()
-        return jsonify({'error': 'The uploaded file could not be processed. Please verify the workbook structure and try again.'}), 400
+        return jsonify({
+            'error': 'Unexpected workbook parsing failure. Review the backend logs and retry with a valid workbook.',
+            'file_name': safe_name,
+        }), 500
+
+    if is_excel_upload and request.form.get('confirm_overwrite', '').strip().lower() not in {'1', 'true', 'yes'}:
+        db.session.rollback()
+        return jsonify({
+            'error': (
+                'Review the workbook before continuing. Importing may update matching records or replace '
+                'generated timetable data. Confirm to apply these changes; no data was changed.'
+            ),
+            'confirmation_required': True,
+            'file_name': safe_name,
+            'detected_sheets': detected_sheets,
+            'worksheet_counts': (
+                relational_dataset.get('worksheet_counts', [])
+                if relational_dataset is not None
+                else []
+            ),
+        }), 409
 
     claims = get_jwt()
+    if relational_dataset is not None and relational_dataset.get('is_relational_workbook'):
+        ontology_update = None
+        try:
+            result = UnifiedCSVImporter.import_workbook_dataset(
+                institution_id=institution_id,
+                dataset=relational_dataset,
+            )
+            db.session.flush()
+            ontology_update = OntologySynchronizer.stage_institution(
+                institution_id,
+                current_app.config.get('ONTOLOGY_FILE_PATH'),
+            )
+            upload_log.status = 'success'
+            upload_log.record_count = result['record_count']
+            upload_log.error_message = None
+            log_audit(
+                'timetable.import',
+                'csv_upload',
+                upload_log.id,
+                f"Imported {result['record_count']} workbook records from {safe_name}",
+                institution_id=institution_id,
+            )
+            db.session.flush()
+            ontology_update.install()
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            if ontology_update:
+                try:
+                    ontology_update.rollback()
+                except Exception:
+                    current_app.logger.exception('Could not restore ontology after failed workbook import')
+            current_app.logger.exception(
+                'Workbook import failed for %s (%s: %s)',
+                safe_name,
+                type(exc).__name__,
+                exc,
+            )
+            upload_log.status = 'failed'
+            upload_log.record_count = 0
+            upload_log.error_message = 'Workbook import failed; no imported database records were committed.'
+            try:
+                db.session.add(upload_log)
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                current_app.logger.exception('Could not record failed workbook import for %s', safe_name)
+            return jsonify({
+                'error': 'The workbook could not be imported. See backend logs for the full exception traceback.',
+                'file_name': safe_name,
+                'detected_sheets': detected_sheets,
+                'worksheet_counts': relational_dataset.get('worksheet_counts', []),
+            }), 500
+
+        try:
+            ontology_update.finalize()
+        except OSError:
+            current_app.logger.warning('Could not remove temporary ontology backup after importing %s', safe_name)
+
+        return jsonify({
+            'message': result['message'],
+            'record_count': result['record_count'],
+            'resource_counts': result['resource_counts'],
+            'file_name': safe_name,
+            'file_type': 'timetable_import',
+            'selected_sheets': selected_sheets or [],
+            'detected_sheets': detected_sheets,
+            'worksheet_counts': relational_dataset.get('worksheet_counts', []),
+        }), 200
+
     try:
         result = UnifiedCSVImporter.import_timetable_csv(
             institution_id=institution_id,
