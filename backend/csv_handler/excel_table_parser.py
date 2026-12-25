@@ -1,4 +1,5 @@
 import csv
+import gc
 from difflib import get_close_matches
 import io
 import math
@@ -371,7 +372,16 @@ class ExcelTableParser:
             elif sheet_kind == 'labs':
                 parsed['rooms'].extend(cls._extract_room_rows(rows, room_type='lab'))
             elif sheet_kind == 'schedule':
-                parsed['schedule_rows'].extend(cls._extract_schedule_rows(rows))
+                extracted = cls._extract_schedule_rows(rows)
+                if not extracted:
+                    from csv_handler.universal_converter import UniversalDatasetConverter
+                    extracted = UniversalDatasetConverter.try_parse_college_grid_rows(rows)
+                parsed['schedule_rows'].extend(extracted)
+            else:
+                from csv_handler.universal_converter import UniversalDatasetConverter
+                grid_rows = UniversalDatasetConverter.try_parse_college_grid_rows(rows)
+                if grid_rows:
+                    parsed['schedule_rows'].extend(grid_rows)
 
         if parsed.get('schedule_rows') and not parsed.get('subjects') and not parsed.get('sections') and not parsed.get('teachers') and not parsed.get('rooms') and not parsed.get('time_slots'):
             parsed['schedule_plan'] = {
@@ -554,6 +564,7 @@ class ExcelTableParser:
                     cls._validate_dataset_references(parsed)
             finally:
                 workbook.close()
+                gc.collect()
 
             return parsed
 
@@ -1633,6 +1644,7 @@ class ExcelTableParser:
             {'start_time': '12:20', 'end_time': '13:20', 'slot_order': '4'},
             {'start_time': '14:00', 'end_time': '15:00', 'slot_order': '5'},
             {'start_time': '15:00', 'end_time': '16:00', 'slot_order': '6'},
+            {'start_time': '16:00', 'end_time': '17:00', 'slot_order': '7'},
         ]
 
     @classmethod

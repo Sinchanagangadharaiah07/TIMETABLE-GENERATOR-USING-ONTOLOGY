@@ -86,7 +86,7 @@ def _serialize_teacher_profile(teacher):
             'code': subject.code,
         } for subject in (lab_subjects or subjects[:3])],
         'available_days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-        'available_time': '09:00-16:00',
+        'available_time': '09:00-17:00',
         'preferred_slots': [],
         'unavailable_slots': [{
             'id': slot.id,
@@ -172,13 +172,39 @@ def _get_dashboard_stats(institution_id):
     ).count()
     total_rooms = Room.query.filter_by(institution_id=institution_id).count()
     total_lab_rooms = Room.query.filter_by(institution_id=institution_id, room_type='lab').count()
+    total_lecture_rooms = max(0, total_rooms - total_lab_rooms)
     total_active_users = User.query.filter_by(institution_id=institution_id, is_active=True).count()
 
     total_timetables = Timetable.query.filter_by(institution_id=institution_id).count()
-    active_timetables = Timetable.query.filter_by(
+    active_timetable_rows = Timetable.query.filter_by(
         institution_id=institution_id,
         is_active=True,
-    ).count()
+    ).all()
+    active_timetables = len(active_timetable_rows)
+
+    room_slots = set()
+    teacher_slots = set()
+    room_conflicts = 0
+    teacher_conflicts = 0
+    scheduled_sessions = 0
+    for tt in active_timetable_rows:
+        for sess in tt.class_sessions:
+            if not sess.is_scheduled or not sess.day_of_week or not sess.time_slot_id:
+                continue
+            scheduled_sessions += 1
+            if sess.room_id:
+                rk = (sess.room_id, sess.day_of_week, sess.time_slot_id)
+                if rk in room_slots:
+                    room_conflicts += 1
+                else:
+                    room_slots.add(rk)
+            for tid in (sess.teacher_id, sess.secondary_teacher_id):
+                if tid:
+                    tk = (tid, sess.day_of_week, sess.time_slot_id)
+                    if tk in teacher_slots:
+                        teacher_conflicts += 1
+                    else:
+                        teacher_slots.add(tk)
 
     return {
         'totalDepartments': total_departments,
@@ -188,9 +214,13 @@ def _get_dashboard_stats(institution_id):
         'totalSubjects': total_subjects,
         'totalRooms': total_rooms,
         'totalLabRooms': total_lab_rooms,
+        'totalLectureRooms': total_lecture_rooms,
         'totalTimetables': total_timetables,
         'activeTimetables': active_timetables,
         'totalActiveUsers': total_active_users,
+        'roomConflicts': room_conflicts,
+        'teacherConflicts': teacher_conflicts,
+        'scheduledSessions': scheduled_sessions,
     }
 
 

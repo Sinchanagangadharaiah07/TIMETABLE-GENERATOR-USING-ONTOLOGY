@@ -34,6 +34,7 @@ def ml_evaluation():
         'algorithm': metadata.get('algorithm'),
         'metrics': metadata.get('metrics'),
         'trained_at': metadata.get('trained_at'),
+        'dataset_status': status.get('dataset_status') or metadata.get('dataset_status'),
         'training_history': status.get('training_history', []),
     }), 200
 

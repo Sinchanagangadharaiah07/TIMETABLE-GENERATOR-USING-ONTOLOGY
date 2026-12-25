@@ -207,7 +207,7 @@ def ensure_lightweight_schema_updates():
                     db.session.rollback()
                     logger.error(f"Failed to add batch column: {e}")
 
-    # Check for lab_hours column in subjects table
+    # Check for lab_hours and theory_hours columns in subjects table
     if 'subjects' in inspector.get_table_names():
         subject_columns = {column['name'] for column in inspector.get_columns('subjects')}
         if 'lab_hours' not in subject_columns:
@@ -221,6 +221,31 @@ def ensure_lightweight_schema_updates():
                 except Exception as e:
                     db.session.rollback()
                     logger.error(f"Failed to add lab_hours column: {e}")
+        if 'theory_hours' not in subject_columns:
+            if db.engine.dialect.name == 'sqlite':
+                try:
+                    db.session.execute(text(
+                        'ALTER TABLE subjects ADD COLUMN theory_hours INTEGER'
+                    ))
+                    db.session.commit()
+                    logger.info("Added theory_hours column to subjects table")
+                except Exception as e:
+                    db.session.rollback()
+                    logger.error(f"Failed to add theory_hours column: {e}")
+
+    if 'teachers' in inspector.get_table_names():
+        teacher_columns = {column['name'] for column in inspector.get_columns('teachers')}
+        if 'designation' not in teacher_columns:
+            if db.engine.dialect.name == 'sqlite':
+                try:
+                    db.session.execute(text(
+                        'ALTER TABLE teachers ADD COLUMN designation VARCHAR(100)'
+                    ))
+                    db.session.commit()
+                    logger.info("Added designation column to teachers table")
+                except Exception as e:
+                    db.session.rollback()
+                    logger.error(f"Failed to add designation column: {e}")
 
     if 'sections' in inspector.get_table_names():
         section_columns = {column['name'] for column in inspector.get_columns('sections')}

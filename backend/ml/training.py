@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime, timezone
@@ -17,7 +18,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -66,6 +67,17 @@ def _clean_text(value) -> str:
     return str(value).strip()
 
 
+def _clean_number(value):
+    if value is None or pd.isna(value):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    match = re.search(r'-?\d+(?:\.\d+)?', str(value))
+    if match:
+        return float(match.group(0))
+    return None
+
+
 def prepare_real_dataset(dataset_path: Path | None = None) -> Dict:
     """Build labels from real faculty-subject mappings joined to real subject data."""
     path = dataset_path or DATASET_PATH
@@ -112,11 +124,11 @@ def prepare_real_dataset(dataset_path: Path | None = None) -> Dict:
             'subject_code': code,
             'semester': semester,
             'subject_type': _clean_text(row.get('subject_type')),
-            'credits': pd.to_numeric(row.get('subject_credits'), errors='coerce'),
-            'theory_hours': pd.to_numeric(row.get('subject_theory_hours'), errors='coerce'),
-            'lab_hours': pd.to_numeric(row.get('subject_lab_hours'), errors='coerce'),
+            'credits': _clean_number(row.get('subject_credits')),
+            'theory_hours': _clean_number(row.get('subject_theory_hours')),
+            'lab_hours': _clean_number(row.get('subject_lab_hours')),
             'preference': _clean_text(row.get('preference')) or 'Medium',
-            'experience_years': pd.to_numeric(row.get('experience_years'), errors='coerce'),
+            'experience_years': _clean_number(row.get('experience_years')),
             'department': _clean_text(row.get('faculty_department')),
             'role': role.title(),
         })
@@ -131,7 +143,9 @@ def prepare_real_dataset(dataset_path: Path | None = None) -> Dict:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     frame.to_csv(PREPARED_DATASET_PATH, index=False)
 
-    counts = frame['role'].value_counts().to_dict()
+    counts = {str(k): int(v) for k, v in frame['role'].value_counts().to_dict().items()}
+    semester_counts = {str(k): int(v) for k, v in frame['semester'].astype(str).value_counts().sort_index().to_dict().items()}
+    subject_type_counts = {str(k): int(v) for k, v in frame['subject_type'].fillna('Unknown').value_counts().to_dict().items()}
     status = 'ready' if len(frame) >= 20 and len(counts) >= 2 and min(counts.values()) >= 5 else 'insufficient'
     reason = None if status == 'ready' else 'Insufficient real labelled data: at least 20 rows and 5 examples per role are required'
     return {
@@ -141,6 +155,8 @@ def prepare_real_dataset(dataset_path: Path | None = None) -> Dict:
         'deduplicated_records': int(len(frame)),
         'valid_records': int(len(frame)),
         'class_counts': counts,
+        'semester_counts': semester_counts,
+        'subject_type_counts': subject_type_counts,
         'prepared_dataset': str(PREPARED_DATASET_PATH),
     }
 
@@ -177,7 +193,13 @@ def train_model(dataset_path: Path | None = None) -> Dict:
 
     model = Pipeline([
         ('preprocessing', preprocessing),
-        ('classifier', RandomForestClassifier(n_estimators=200, random_state=42, class_weight='balanced')),
+        ('classifier', RandomForestClassifier(
+            n_estimators=60,
+            max_depth=8,
+            min_samples_leaf=2,
+            random_state=42,
+            class_weight='balanced',
+        )),
     ])
     model.fit(X_train, y_train)
 
@@ -187,8 +209,20 @@ def train_model(dataset_path: Path | None = None) -> Dict:
     predictions = model.predict(X_test)
     baseline_predictions = baseline.predict(X_test)
     labels = sorted(y.unique())
+    min_class_count = int(y.value_counts().min())
+    cv_folds = min(5, min_class_count)
+    cv_accuracy = None
+    if cv_folds >= 2:
+        try:
+            cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
+            cv_scores = cross_val_score(model, X, y, cv=cv, scoring='accuracy')
+            cv_accuracy = float(cv_scores.mean())
+        except Exception:
+            cv_accuracy = None
+
     metrics = {
         'accuracy': float(accuracy_score(y_test, predictions)),
+        'cv_accuracy': cv_accuracy,
         'precision': float(precision_score(y_test, predictions, average='weighted', zero_division=0)),
         'recall': float(recall_score(y_test, predictions, average='weighted', zero_division=0)),
         'f1_score': float(f1_score(y_test, predictions, average='weighted', zero_division=0)),
@@ -208,7 +242,7 @@ def train_model(dataset_path: Path | None = None) -> Dict:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     version = datetime.now(timezone.utc).strftime('v%Y%m%d%H%M%S')
     candidate_path = MODEL_DIR / f'{version}.joblib'
-    joblib.dump(model, candidate_path)
+    joblib.dump(model, candidate_path, compress=3)
 
     metadata = {
         'model_version': version,
@@ -231,6 +265,15 @@ def train_model(dataset_path: Path | None = None) -> Dict:
     history = load_history()
     history.insert(0, metadata)
     HISTORY_PATH.write_text(json.dumps(history[:50], indent=2), encoding='utf-8')
+
+    # Prune old versioned artifacts to keep memory & disk usage low (keep latest 3)
+    versioned_joblibs = sorted(MODEL_DIR.glob('v*.joblib'), reverse=True)
+    for old_file in versioned_joblibs[3:]:
+        old_file.unlink(missing_ok=True)
+        old_file.with_suffix('.json').unlink(missing_ok=True)
+
+    _MODEL_CACHE['mtime'] = None
+    _MODEL_CACHE['model'] = None
     return {'status': 'trained', 'dataset': prepared, 'metrics': metrics, 'metadata': metadata}
 
 
@@ -263,7 +306,18 @@ def get_status() -> Dict:
     }
 
 
+_MODEL_CACHE = {'mtime': None, 'model': None}
+
+
 def load_model():
     if not MODEL_PATH.exists():
+        _MODEL_CACHE['mtime'] = None
+        _MODEL_CACHE['model'] = None
         return None
-    return joblib.load(MODEL_PATH)
+    mtime = MODEL_PATH.stat().st_mtime
+    if _MODEL_CACHE['model'] is not None and _MODEL_CACHE['mtime'] == mtime:
+        return _MODEL_CACHE['model']
+    model = joblib.load(MODEL_PATH)
+    _MODEL_CACHE['mtime'] = mtime
+    _MODEL_CACHE['model'] = model
+    return model

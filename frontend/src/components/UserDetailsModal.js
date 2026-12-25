@@ -23,7 +23,7 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
   const [isSavingAvailability, setIsSavingAvailability] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState('overview');
   const [availabilityForm, setAvailabilityForm] = useState({
-    available_time: '09:00-16:00',
+    available_time: '09:00-17:00',
     preferred_slots: '',
     preference: 'morning',
     max_classes_per_day: 6,
@@ -37,6 +37,26 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
     workload: false,
     admin: false,
   });
+
+  const [editingMapping, setEditingMapping] = useState(false);
+  const [mappingCatalog, setMappingCatalog] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
+  const [semestersList, setSemestersList] = useState([]);
+  const [mappingSemesterFilter, setMappingSemesterFilter] = useState('');
+  const [mappingForm, setMappingForm] = useState({
+    employee_id: '',
+    designation: '',
+    phone: '',
+    department_id: '',
+    weekly_workload: 20,
+    max_classes_per_day: 4,
+    lab_capability: true,
+    status: 'active',
+    subject_ids: [],
+  });
+  const [savingMapping, setSavingMapping] = useState(false);
+  const [mappingMessage, setMappingMessage] = useState('');
+  const [mappingError, setMappingError] = useState('');
 
   const fetchUserDetails = useCallback(async () => {
     setLoading(true);
@@ -68,7 +88,7 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
       setEditMode(false);
       const profile = user.teacher_profile || {};
       setAvailabilityForm({
-        available_time: profile.available_time || '09:00-16:00',
+        available_time: profile.available_time || '09:00-17:00',
         preferred_slots: (profile.preferred_slots || []).join(', '),
         preference: profile.prefers_evening ? 'evening' : profile.prefers_morning ? 'morning' : 'none',
         max_classes_per_day: profile.max_classes_per_day || 6,
@@ -79,8 +99,109 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
         )).join('\n'),
       });
       setActiveDetailTab('overview');
+      setEditingMapping(false);
+      setMappingMessage('');
+      setMappingError('');
     }
   }, [user]);
+
+  const openSubjectMappingEditor = async () => {
+    if (!user?.teacher_profile?.id) return;
+    setMappingError('');
+    setMappingMessage('');
+    const profile = user.teacher_profile || {};
+    const deptId = profile.department_id || '';
+    setMappingForm({
+      employee_id: profile.employee_id || '',
+      designation: profile.designation || 'Assistant Professor',
+      phone: profile.phone || '',
+      department_id: deptId,
+      weekly_workload: profile.weekly_workload ?? 20,
+      max_classes_per_day: profile.max_classes_per_day ?? 4,
+      lab_capability: Boolean(profile.lab_capability),
+      status: profile.status || (user.is_active ? 'active' : 'inactive'),
+      subject_ids: (profile.subjects || []).map((s) => s.id),
+    });
+    setEditingMapping(true);
+    try {
+      const [lookup, catalog] = await Promise.all([
+        apiFetch('/api/admin/lookup-options'),
+        apiFetch(`/api/teachers/subjects-catalog${deptId ? `?department_id=${encodeURIComponent(deptId)}` : ''}`),
+      ]);
+      setDepartmentsList(lookup?.departments || []);
+      setSemestersList(lookup?.semesters || []);
+      setMappingCatalog(Array.isArray(catalog) ? catalog : []);
+    } catch (err) {
+      setMappingError(err.message || 'Failed to load subject catalog.');
+    }
+  };
+
+  const handleMappingDeptChange = async (newDeptId) => {
+    setMappingForm((prev) => ({ ...prev, department_id: newDeptId, subject_ids: [] }));
+    try {
+      const catalog = await apiFetch(
+        `/api/teachers/subjects-catalog${newDeptId ? `?department_id=${encodeURIComponent(newDeptId)}` : ''}`,
+      );
+      setMappingCatalog(Array.isArray(catalog) ? catalog : []);
+    } catch {
+      setMappingCatalog([]);
+    }
+  };
+
+  const toggleMappingSubject = (subject) => {
+    setMappingError('');
+    setMappingForm((prev) => {
+      const exists = prev.subject_ids.includes(subject.id);
+      if (exists) {
+        return { ...prev, subject_ids: prev.subject_ids.filter((id) => id !== subject.id) };
+      }
+      if (!prev.lab_capability && subject.requires_lab) {
+        setMappingError(`Cannot assign lab subject ${subject.code} when Lab Capability is No.`);
+        return prev;
+      }
+      return { ...prev, subject_ids: [...prev.subject_ids, subject.id] };
+    });
+  };
+
+  const saveSubjectMapping = async () => {
+    if (!user?.teacher_profile?.id) return;
+    setSavingMapping(true);
+    setMappingError('');
+    setMappingMessage('');
+    try {
+      const updated = await apiFetch(`/api/teachers/${user.teacher_profile.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_id: mappingForm.employee_id.trim(),
+          designation: mappingForm.designation.trim(),
+          phone: mappingForm.phone.trim(),
+          department_id: mappingForm.department_id,
+          weekly_workload: Number(mappingForm.weekly_workload),
+          max_classes_per_day: Number(mappingForm.max_classes_per_day),
+          lab_capability: mappingForm.lab_capability,
+          status: mappingForm.status,
+          subject_ids: mappingForm.subject_ids,
+        }),
+      });
+      setEditingMapping(false);
+      const clashWarn = updated?.validation?.clash_count > 0
+        ? ` Warning: ${updated.validation.clash_count} timetable clash(es) detected.`
+        : '';
+      const loadWarn = updated?.validation?.overloaded
+        ? ' Note: Assigned hours exceed weekly limit.'
+        : '';
+      setMappingMessage(`Subject mapping and faculty details updated.${clashWarn}${loadWarn}`);
+      await fetchUserDetails();
+      if (typeof onUserUpdated === 'function') {
+        onUserUpdated({ ...user, is_active: mappingForm.status === 'active' });
+      }
+    } catch (err) {
+      setMappingError(err.message || 'Failed to save subject mapping.');
+    } finally {
+      setSavingMapping(false);
+    }
+  };
 
   const handleRoleChange = async () => {
     if (!user || !canEditRole) return;
@@ -437,28 +558,139 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
               </button>
               {openSections.subjects ? (
                 <div className="detail-stack">
-                  <div className="detail-item">
-                    <label>Subjects they can teach</label>
-                    {renderTags(subjects, (subject) => subject.code ? `${subject.name} (${subject.code})` : subject.name)}
-                  </div>
-                  <div className="detail-item">
-                    <label>Preferred subjects</label>
-                    {renderTags(preferredSubjects, (subject) => subject.code ? `${subject.name} (${subject.code})` : subject.name, 'detail-chip preferred')}
-                  </div>
-                  <div className="detail-item">
-                    <label>Semesters they can teach</label>
-                    {renderTags(semesters, (semester) => `${semester}${semester === 1 ? 'st' : semester === 2 ? 'nd' : semester === 3 ? 'rd' : 'th'}`, 'semester-badge')}
-                  </div>
-                  <div className="detail-grid">
-                    <div className="detail-item">
-                      <label>Lab Capability</label>
-                      <span>{teacherProfile.lab_capability ? 'Yes' : 'No'}</span>
+                  {mappingMessage ? <div className="page-success" style={{ marginBottom: 8 }}>{mappingMessage}</div> : null}
+                  {mappingError ? <div className="form-error" style={{ marginBottom: 8 }}>{mappingError}</div> : null}
+
+                  {editingMapping && isAdmin ? (
+                    <div style={{ display: 'grid', gap: 12, padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Faculty ID
+                          <input value={mappingForm.employee_id} onChange={(e) => setMappingForm({ ...mappingForm, employee_id: e.target.value })} />
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Designation
+                          <input value={mappingForm.designation} onChange={(e) => setMappingForm({ ...mappingForm, designation: e.target.value })} />
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Phone
+                          <input value={mappingForm.phone} onChange={(e) => setMappingForm({ ...mappingForm, phone: e.target.value })} />
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Department
+                          <select value={mappingForm.department_id} onChange={(e) => handleMappingDeptChange(e.target.value)}>
+                            {departmentsList.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
+                          </select>
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Max Weekly Hours
+                          <input type="number" min="1" max="40" value={mappingForm.weekly_workload} onChange={(e) => setMappingForm({ ...mappingForm, weekly_workload: e.target.value })} />
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Lab Capability
+                          <select value={mappingForm.lab_capability ? 'yes' : 'no'} onChange={(e) => setMappingForm({ ...mappingForm, lab_capability: e.target.value === 'yes' })}>
+                            <option value="yes">Yes</option>
+                            <option value="no">No</option>
+                          </select>
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Status
+                          <select value={mappingForm.status} onChange={(e) => setMappingForm({ ...mappingForm, status: e.target.value })}>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                          </select>
+                        </label>
+                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+                          Filter Subjects by Semester
+                          <select value={mappingSemesterFilter} onChange={(e) => setMappingSemesterFilter(e.target.value)}>
+                            <option value="">All Semesters</option>
+                            {semestersList.map((s) => <option key={s.id} value={String(s.semester_number)}>{s.name}</option>)}
+                          </select>
+                        </label>
+                      </div>
+
+                      <div>
+                        <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: 6 }}>
+                          Assign / Remove Subjects (Department-filtered)
+                        </strong>
+                        <div style={{ maxHeight: 180, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 6, background: '#fff', padding: 8, borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                          {mappingCatalog
+                            .filter((subj) => !mappingSemesterFilter || String(subj.code || '').includes(mappingSemesterFilter) || (subj.sections || []).some((sec) => String(sec.name || '').includes(mappingSemesterFilter)))
+                            .map((subj) => {
+                              const checked = mappingForm.subject_ids.includes(subj.id);
+                              const disabled = !mappingForm.lab_capability && subj.requires_lab;
+                              return (
+                                <label
+                                  key={subj.id}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 6,
+                                    fontSize: '0.8rem',
+                                    padding: '4px 6px',
+                                    borderRadius: 6,
+                                    background: checked ? '#eff6ff' : '#f8fafc',
+                                    opacity: disabled ? 0.5 : 1,
+                                    cursor: disabled ? 'not-allowed' : 'pointer',
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={disabled}
+                                    onChange={() => toggleMappingSubject(subj)}
+                                  />
+                                  <span>
+                                    <strong>{subj.code}</strong> · {subj.name}{subj.requires_lab ? ' (Lab)' : ''}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                        </div>
+                      </div>
+
+                      <div className="form-actions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <button type="button" className="btn-secondary" onClick={() => setEditingMapping(false)} disabled={savingMapping}>
+                          Cancel
+                        </button>
+                        <button type="button" className="btn-primary" onClick={saveSubjectMapping} disabled={savingMapping}>
+                          {savingMapping ? 'Saving...' : 'Save Changes'}
+                        </button>
+                      </div>
                     </div>
-                    <div className="detail-item">
-                      <label>Theory Capability</label>
-                      <span>{teacherProfile.theory_capability ? 'Yes' : 'No'}</span>
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="detail-item">
+                        <label>Subjects they can teach</label>
+                        {renderTags(subjects, (subject) => subject.code ? `${subject.name} (${subject.code})` : subject.name)}
+                      </div>
+                      <div className="detail-item">
+                        <label>Preferred subjects</label>
+                        {renderTags(preferredSubjects, (subject) => subject.code ? `${subject.name} (${subject.code})` : subject.name, 'detail-chip preferred')}
+                      </div>
+                      <div className="detail-item">
+                        <label>Semesters they can teach</label>
+                        {renderTags(semesters, (semester) => `${semester}${semester === 1 ? 'st' : semester === 2 ? 'nd' : semester === 3 ? 'rd' : 'th'}`, 'semester-badge')}
+                      </div>
+                      <div className="detail-grid">
+                        <div className="detail-item">
+                          <label>Lab Capability</label>
+                          <span>{teacherProfile.lab_capability ? 'Yes' : 'No'}</span>
+                        </div>
+                        <div className="detail-item">
+                          <label>Theory Capability</label>
+                          <span>{teacherProfile.theory_capability ? 'Yes' : 'No'}</span>
+                        </div>
+                      </div>
+                      {isAdmin ? (
+                        <div className="form-actions" style={{ marginTop: 8 }}>
+                          <button type="button" className="btn-primary btn-small" onClick={openSubjectMappingEditor}>
+                            Edit Subject Mapping &amp; Faculty
+                          </button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               ) : null}
             </section>
@@ -474,7 +706,7 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
                     <div className="availability-form-grid">
                       <label className="detail-item">
                         <span>Available Time</span>
-                        <input name="available_time" value={availabilityForm.available_time} onChange={handleAvailabilityChange} placeholder="09:00-16:00" />
+                        <input name="available_time" value={availabilityForm.available_time} onChange={handleAvailabilityChange} placeholder="09:00-17:00" />
                       </label>
                       <label className="detail-item">
                         <span>Preferred Slots</span>
@@ -599,7 +831,7 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
             <div className="availability-form-grid">
               <label className="detail-item">
                 <span>Available Time</span>
-                <input name="available_time" value={availabilityForm.available_time} onChange={handleAvailabilityChange} disabled={!canEditPreferences} placeholder="09:00-16:00" />
+                <input name="available_time" value={availabilityForm.available_time} onChange={handleAvailabilityChange} disabled={!canEditPreferences} placeholder="09:00-17:00" />
               </label>
               <label className="detail-item">
                 <span>Preferred Slots</span>

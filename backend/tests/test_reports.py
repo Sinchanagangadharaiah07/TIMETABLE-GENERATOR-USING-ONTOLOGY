@@ -256,14 +256,84 @@ def test_faculty_workload_counts_lab_as_one_session_and_two_hours(report_environ
     assert faculty["teaching_periods"] == 3
     assert faculty["theory_hours"] == 1
     assert faculty["lab_hours"] == 2
-    assert faculty["workload_status"] == "Optimal"
+    assert faculty["project_hours"] == 0
+    assert faculty["availability_status"] == "Availability data not provided"
+    assert faculty["workload_status"] == "Cannot determine — workload threshold not provided."
     idle = next(
         row for row in response.get_json()["faculty"]
         if row["faculty_id"] == ids["idle_teacher"]
     )
     assert idle["actual_hours_per_week"] == 0
     assert idle["expected_hours_per_week"] is None
-    assert idle["workload_status"] == "Unavailable"
+    assert idle["availability_status"] == "Availability data not provided"
+    assert idle["workload_status"] == "Cannot determine — workload threshold not provided."
+
+
+def test_faculty_workload_aggregates_all_semesters_and_separates_project_hours(report_environment):
+    client, admin_token, _, ids = report_environment
+    app = client.application
+    with app.app_context():
+        sem2 = Semester(
+            institution_id=ids["institution"],
+            name="Semester 2",
+            semester_number=2,
+            start_date=date(2025, 8, 1),
+            end_date=date(2026, 1, 31),
+        )
+        db.session.add(sem2)
+        db.session.flush()
+        sec2 = Section(semester_id=sem2.id, name="A", student_count=30)
+        proj = Subject(
+            department_id=ids["department"],
+            name="Mini Project",
+            code="BCS586",
+            credits=2,
+            hours_per_week=2,
+            requires_lab=True,
+            lab_hours=2,
+        )
+        db.session.add_all([sec2, proj])
+        db.session.flush()
+        sec2.subjects.append(proj)
+        tt2 = Timetable(
+            institution_id=ids["institution"],
+            semester_id=sem2.id,
+            name="Semester 2 timetable",
+            is_active=True,
+        )
+        db.session.add(tt2)
+        db.session.flush()
+        lab_room = Room.query.filter_by(institution_id=ids["institution"], room_type="lab").first()
+        proj_session = ClassSession(
+            subject_id=proj.id,
+            teacher_id=ids["teacher"],
+            secondary_teacher_id=ids["idle_teacher"],
+            section_id=sec2.id,
+            room_id=lab_room.id,
+            time_slot_id=ids["theory_slot"],
+            day_of_week="Wednesday",
+            timetable_id=tt2.id,
+            is_scheduled=True,
+            duration_slots=2,
+            batch="B1",
+        )
+        db.session.add(proj_session)
+        db.session.commit()
+
+    response = client.get(
+        "/api/reports/faculty-workload",
+        headers=_headers(admin_token),
+    )
+    assert response.status_code == 200, response.get_json()
+    rows = {row["faculty_id"]: row for row in response.get_json()["faculty"]}
+    main_row = rows[ids["teacher"]]
+    co_row = rows[ids["idle_teacher"]]
+    assert main_row["theory_hours"] == 1
+    assert main_row["lab_hours"] == 2
+    assert main_row["project_hours"] == 2
+    assert main_row["actual_hours_per_week"] == 5
+    assert co_row["project_hours"] == 2
+    assert co_row["actual_hours_per_week"] == 2
 
 
 def test_accuracy_uses_dynamic_checks_and_reports_lab_session_once(report_environment):

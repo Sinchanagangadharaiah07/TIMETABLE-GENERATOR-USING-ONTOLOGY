@@ -200,6 +200,16 @@ def test_parser_detects_lab_subjects_by_type_and_uses_default_lab_room():
                 pass
 
 
+def test_default_time_slots_include_final_period():
+    slots = ExcelTableParser._default_time_slots()
+
+    assert slots[-1] == {
+        'start_time': '16:00',
+        'end_time': '17:00',
+        'slot_order': '7',
+    }
+
+
 def test_parser_merges_duplicate_subject_entries_by_code_and_preserves_subject_names():
     workbook = Workbook()
     subjects_sheet = workbook.active

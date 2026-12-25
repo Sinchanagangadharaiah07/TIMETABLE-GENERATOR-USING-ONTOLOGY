@@ -71,14 +71,14 @@ def _batch_label(session):
         return stored_batch
     section_name = (session.section.name if session.section else '') or ''
     upper_name = section_name.upper()
-    for label in ('A1', 'A2', 'B1', 'B2'):
+    for label in ('A1', 'A2', 'B1', 'B2', 'B3'):
         if label in upper_name:
             return label
     # Last resort only: no batch was imported and the section name doesn't encode one.
     # Falls back to a *deterministic* label (md5, not Python's randomized hash()) so the
     # same session always reports the same batch across restarts, but this is a guess -
     # it should rarely trigger once uploads populate ClassSession.batch.
-    labels = ('A1', 'A2', 'B1', 'B2')
+    labels = ('B1', 'B2', 'B3')
     fallback_key = str(session.id or section_name).encode('utf-8')
     digest = int(hashlib.md5(fallback_key).hexdigest(), 16)
     return labels[digest % len(labels)]
@@ -117,7 +117,7 @@ def _lab_query(room_id=None):
         query = query.filter(ClassSession.subject_id == request.args.get('subject'))
     if request.args.get('batch'):
         batch = request.args.get('batch')
-        if batch not in {'A1', 'A2', 'B1', 'B2'}:
+        if batch not in {'A1', 'A2', 'B1', 'B2', 'B3'}:
             query = query.join(ClassSession.section).filter(Section.name == batch)
     if request.args.get('section'):
         query = query.filter(ClassSession.section_id == request.args.get('section'))
@@ -168,7 +168,7 @@ def debug_lab_pipeline():
 @jwt_required()
 def list_lab_timetable():
     sessions = [_serialize_lab_session(session) for session in _lab_query().all()]
-    if request.args.get('batch') in {'A1', 'A2', 'B1', 'B2'}:
+    if request.args.get('batch') in {'A1', 'A2', 'B1', 'B2', 'B3'}:
         sessions = [session for session in sessions if session['batch'] == request.args.get('batch')]
     return jsonify({'sessions': sessions, 'analytics': _analytics(sessions)}), 200
 
@@ -180,7 +180,7 @@ def get_lab_timetable(room_id):
     if not room:
         return jsonify({'error': 'Lab room not found'}), 404
     sessions = [_serialize_lab_session(session) for session in _lab_query(room_id).all()]
-    if request.args.get('batch') in {'A1', 'A2', 'B1', 'B2'}:
+    if request.args.get('batch') in {'A1', 'A2', 'B1', 'B2', 'B3'}:
         sessions = [session for session in sessions if session['batch'] == request.args.get('batch')]
     return jsonify({
         'lab': {
@@ -217,7 +217,7 @@ def get_lab_subject_timetable(subject_id):
 @lab_bp.route('/batches', methods=['GET'])
 @jwt_required()
 def get_lab_batches():
-    return jsonify([{'id': label, 'name': label} for label in ('A1', 'A2', 'B1', 'B2')]), 200
+    return jsonify([{'id': label, 'name': label} for label in ('A1', 'A2', 'B1', 'B2', 'B3')]), 200
 
 
 @lab_batches_bp.route('', methods=['GET'])

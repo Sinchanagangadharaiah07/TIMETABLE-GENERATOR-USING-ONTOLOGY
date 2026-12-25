@@ -1,6 +1,7 @@
 """Faculty workload and timetable quality report calculations."""
 
 import io
+import json
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -22,6 +23,7 @@ from models.db_models import (
     Timetable,
     UnavailableSlot,
     User,
+    WorkbookImportRecord,
 )
 from ontology.owl_loader import OWLOntologyLoader
 
@@ -49,12 +51,18 @@ def _academic_year(semester):
     return f"{semester.start_date.year}-{semester.end_date.year}"
 
 
+def _normalize_faculty_name(name):
+    return " ".join(str(name or "").strip().split())
+
+
 def _teacher_name(teacher):
     if not teacher or not teacher.user:
         return "Unknown faculty"
-    return " ".join(
-        part for part in (teacher.user.first_name, teacher.user.last_name) if part
-    ).strip() or teacher.user.email
+    return _normalize_faculty_name(
+        " ".join(
+            part for part in (teacher.user.first_name, teacher.user.last_name) if part
+        )
+    ) or teacher.user.email
 
 
 def _is_on_leave_during_semester(teacher, semester):
@@ -71,8 +79,24 @@ def _is_on_leave_during_semester(teacher, semester):
     return True
 
 
+def _session_is_project(session):
+    subject = getattr(session, "subject", None)
+    if not subject:
+        return False
+    code = (subject.code or "").strip().upper()
+    name = (subject.name or "").strip().lower()
+    if code == "BCS586":
+        return True
+    return any(token in name for token in ("mini project", "mini-project", "project", "internship", "seminar"))
+
+
 def _session_is_lab(session):
-    return bool(session.subject and session.subject.requires_lab)
+    if not session.subject or not session.subject.requires_lab:
+        return False
+    # For integrated theory+lab subjects, theory sessions have duration_slots=1 and no batch
+    if getattr(session.subject, "theory_hours", None):
+        return bool((session.duration_slots or 1) >= 2 or (session.batch or "").strip())
+    return True
 
 
 def _slot_minutes(slot):
@@ -213,7 +237,8 @@ def _get_report_context(
     candidates = query.order_by(
         Timetable.is_active.desc(), Timetable.generated_at.desc()
     ).all()
-    selected = None
+    matching = []
+    seen_semesters = set()
     for candidate in candidates:
         semester = candidate.semester
         if academic_year and _academic_year(semester) != academic_year:
@@ -226,25 +251,41 @@ def _get_report_context(
             )
             if not has_department:
                 continue
-        selected = candidate
-        break
+        if timetable_id:
+            matching.append(candidate)
+            break
+        # When no specific timetable_id is requested, include the preferred (active/latest)
+        # timetable for each matching semester so workload is never computed from one semester only.
+        if candidate.semester_id not in seen_semesters:
+            seen_semesters.add(candidate.semester_id)
+            matching.append(candidate)
+            if semester_id:
+                break
 
-    if not selected:
+    if not matching:
         if timetable_id:
             raise ReportNotFoundError("Generated timetable not found for the selected filters.")
         raise ReportNotFoundError("No generated timetable matches the selected filters.")
 
-    semester = selected.semester
-    sections = list(semester.sections) if semester else []
-    if department_id:
-        sections = [
-            section for section in sections
-            if any(subject.department_id == department_id for subject in section.subjects)
-        ]
+    selected = matching[0]
+    selected_ids = [item.id for item in matching]
+    multi_semester = len(matching) > 1
+    semester = selected.semester if not multi_semester else None
+    sections = []
+    seen_section_ids = set()
+    for tt in matching:
+        for section in (tt.semester.sections if tt.semester else []):
+            if department_id and not any(
+                subject.department_id == department_id for subject in section.subjects
+            ):
+                continue
+            if section.id not in seen_section_ids:
+                seen_section_ids.add(section.id)
+                sections.append(section)
     section_ids = {section.id for section in sections}
-    session_query = ClassSession.query.filter_by(timetable_id=selected.id)
     sessions = [
-        session for session in session_query.all()
+        session
+        for session in ClassSession.query.filter(ClassSession.timetable_id.in_(selected_ids)).all()
         if session.section_id in section_ids
         and (not department_id or (
             session.subject and session.subject.department_id == department_id
@@ -277,8 +318,26 @@ def _get_report_context(
     department = Department.query.filter_by(
         id=department_id, institution_id=institution_id
     ).first() if department_id else None
+
+    availability_records = defaultdict(list)
+    for rec in WorkbookImportRecord.query.filter_by(
+        institution_id=institution_id, sheet_name="faculty_availability"
+    ).all():
+        raw_payload = rec.payload
+        if isinstance(raw_payload, str):
+            try:
+                raw_payload = json.loads(raw_payload)
+            except Exception:
+                raw_payload = {}
+        payload = (raw_payload or {}).get("values") or raw_payload or {}
+        fid = str(payload.get("Faculty_ID") or payload.get("faculty_id") or "").strip().upper()
+        if fid:
+            availability_records[fid].append(payload)
+
     return {
         "timetable": selected,
+        "timetables": matching,
+        "multi_semester": multi_semester,
         "semester": semester,
         "sections": sections,
         "section_ids": section_ids,
@@ -287,12 +346,13 @@ def _get_report_context(
         "all_teachers": all_teachers,
         "slots_by_order": slots_by_order,
         "rooms": rooms,
+        "availability_records": availability_records,
         "filters": {
             "department_id": department_id,
             "department_name": department.name if department else None,
-            "semester_id": semester.id if semester else None,
-            "academic_year": _academic_year(semester),
-            "timetable_id": selected.id,
+            "semester_id": semester.id if semester else semester_id,
+            "academic_year": _academic_year(semester) if semester else academic_year,
+            "timetable_id": None if multi_semester else selected.id,
         },
     }
 
@@ -342,8 +402,15 @@ def _workload_rows(context):
         teacher_sessions = sessions_by_teacher.get(teacher.id, [])
         unique_teacher_sessions = {session.id: session for session in teacher_sessions}
         assigned = list(unique_teacher_sessions.values())
-        theory_sessions = [session for session in assigned if not _session_is_lab(session)]
-        lab_sessions = [session for session in assigned if _session_is_lab(session)]
+        project_sessions = [session for session in assigned if _session_is_project(session)]
+        lab_sessions = [
+            session for session in assigned
+            if _session_is_lab(session) and not _session_is_project(session)
+        ]
+        theory_sessions = [
+            session for session in assigned
+            if not _session_is_lab(session) and not _session_is_project(session)
+        ]
         timing_rows = [
             (session, session_timing[session.id])
             for session in assigned
@@ -354,6 +421,19 @@ def _workload_rows(context):
         daily_sessions = defaultdict(int)
         for session, _ in timing_rows:
             daily_sessions[session.day_of_week] += 1
+
+        theory_hours = round(sum(
+            session_timing[item.id]["minutes"] / 60 for item in theory_sessions
+            if session_timing.get(item.id)
+        ), 2)
+        lab_hours = round(sum(
+            session_timing[item.id]["minutes"] / 60 for item in lab_sessions
+            if session_timing.get(item.id)
+        ), 2)
+        project_hours = round(sum(
+            session_timing[item.id]["minutes"] / 60 for item in project_sessions
+            if session_timing.get(item.id)
+        ), 2)
 
         expected_hours = sum(expected_by_subject.values())
         expected_available = bool(expected_sections or expected_by_subject)
@@ -371,15 +451,67 @@ def _workload_rows(context):
                         )
         weekly_limit = teacher.max_hours_per_week
         daily_limit = teacher.max_hours_per_day
-        actual_hours = actual_minutes / 60
+        min_threshold = getattr(teacher, "min_hours_per_week", None)
+        actual_hours = round(actual_minutes / 60, 2)
+
+        # Availability is determined ONLY from explicit leave, UnavailableSlot, or
+        # imported faculty_availability records — never from empty timetable slots.
+        on_leave = _is_on_leave_during_semester(teacher, context["semester"])
+        emp_code = (teacher.employee_id or "").strip().upper()
+        avail_rows = context.get("availability_records", {}).get(emp_code, [])
+        non_available_rows = [
+            row for row in avail_rows
+            if str(row.get("Status") or row.get("status") or "").strip().lower() not in ("", "available")
+        ]
+        if on_leave:
+            availability_status = "Unavailable"
+            availability_detail = "Marked on leave during timetable period."
+        elif teacher.unavailable_slots:
+            availability_status = "Unavailable"
+            availability_detail = "; ".join(
+                f"{slot.day_of_week} {slot.start_time.strftime('%H:%M')}-{slot.end_time.strftime('%H:%M')}"
+                for slot in teacher.unavailable_slots
+            )
+        elif non_available_rows:
+            availability_status = "Unavailable"
+            availability_detail = "; ".join(
+                f"{r.get('Day', '')} {r.get('Start_Time', '')}-{r.get('End_Time', '')} ({r.get('Status', '')})".strip()
+                for r in non_available_rows
+            )
+        elif avail_rows:
+            availability_status = "Available"
+            availability_detail = "Documented available in faculty availability dataset (empty slots are Free / No Class Assigned)."
+        else:
+            availability_status = "Availability data not provided"
+            availability_detail = "No explicit availability or unavailability data supplied; empty slots indicate Free / No Class Assigned."
+
+        # Evidence-based workload status: never mark Underloaded without an explicit
+        # minimum institutional threshold, and never mark Workload Status as Unavailable.
         if weekly_limit is not None and actual_hours > weekly_limit:
             status = "Overloaded"
-        elif expected_available and actual_hours < expected_hours:
+            workload_calculation = (
+                f"{actual_hours:g}h > {weekly_limit}h documented weekly max "
+                f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
+            )
+        elif min_threshold is not None and actual_hours < min_threshold:
             status = "Underloaded"
-        elif expected_available:
-            status = "Optimal"
+            workload_calculation = (
+                f"{actual_hours:g}h < {min_threshold}h documented weekly min "
+                f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
+            )
+        elif min_threshold is not None:
+            status = "Normal Load"
+            workload_calculation = (
+                f"{actual_hours:g}h meets documented range [{min_threshold}, {weekly_limit or 'unbounded'}]h "
+                f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
+            )
         else:
-            status = "Unavailable"
+            status = "Cannot determine — workload threshold not provided."
+            workload_calculation = (
+                f"{actual_hours:g}h total ({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project); "
+                f"documented max limit: {f'{weekly_limit}h' if weekly_limit is not None else 'not provided'}; "
+                "min threshold: not provided"
+            )
 
         subject_ids = {
             session.subject_id for session in assigned if session.subject_id
@@ -421,18 +553,31 @@ def _workload_rows(context):
                 "subject": session.subject.name if session.subject else None,
                 "subject_code": session.subject.code if session.subject else None,
                 "section": session.section.name if session.section else None,
-                "room": session.room.room_number if session.room else None,
+                "room": None if _session_is_lab(session) else (session.room.room_number if session.room else None),
                 "is_lab": _session_is_lab(session),
-                "batch": session.batch,
+                "is_project": _session_is_project(session),
+                "batch": (session.batch or "").strip() or "-",
             })
+
+        t_name = _teacher_name(teacher)
+        designation = (getattr(teacher, "designation", None) or "").strip()
+        if not designation:
+            designation = "Professor" if t_name.lower().startswith("dr.") else "Assistant Professor"
 
         workload_rows.append({
             "faculty_id": teacher.id,
-            "faculty_name": _teacher_name(teacher),
-            "designation": None,
+            "employee_id": teacher.employee_id,
+            "email": teacher.user.email if teacher.user else None,
+            "phone": teacher.phone,
+            "faculty_name": t_name,
+            "designation": designation,
             "department_id": teacher.department_id,
             "department": teacher.department.name if teacher.department else None,
             "department_code": teacher.department.code if teacher.department else None,
+            "lab_capability": any(s.requires_lab for s in (teacher.subjects or [])),
+            "is_active": bool(teacher.user and teacher.user.is_active and not teacher.is_on_leave),
+            "assigned_batches": sorted({(s.batch or "").strip() for s in assigned if (s.batch or "").strip()}),
+            "available_hours_per_week": round(max(0.0, (weekly_limit or 20) - actual_hours), 2),
             "expected_hours_per_week": expected_hours if expected_available else None,
             "maximum_hours_per_week": weekly_limit,
             "maximum_hours_per_day": daily_limit,
@@ -461,15 +606,11 @@ def _workload_rows(context):
             ),
             "theory_sessions": len(theory_sessions),
             "lab_sessions": len(lab_sessions),
+            "project_sessions": len(project_sessions),
             "teaching_periods": periods,
-            "theory_hours": round(sum(
-                session_timing[item.id]["minutes"] / 60 for item in theory_sessions
-                if session_timing.get(item.id)
-            ), 2),
-            "lab_hours": round(sum(
-                session_timing[item.id]["minutes"] / 60 for item in lab_sessions
-                if session_timing.get(item.id)
-            ), 2),
+            "theory_hours": theory_hours,
+            "lab_hours": lab_hours,
+            "project_hours": project_hours,
             "sections_handled": len(section_ids),
             "subjects_handled": len(subject_ids),
             "working_days": len(daily_sessions),
@@ -487,7 +628,10 @@ def _workload_rows(context):
                 round(max(0, expected_hours - actual_hours), 2)
                 if expected_available else None
             ),
+            "availability_status": availability_status,
+            "availability_detail": availability_detail,
             "workload_status": status,
+            "workload_calculation": workload_calculation,
             "assigned_subjects": sorted(subject_details.values(), key=lambda item: item["name"]),
             "assigned_sections": sorted(section_details.values(), key=lambda item: item["name"]),
             "daily_timetable": daily_timetable,
@@ -740,9 +884,10 @@ def build_timetable_accuracy_report(
 
         if session.subject and room:
             if "RoomTypeConstraint" in ontology_constraints["hard"]:
+                needs_lab_room = _session_is_lab(session)
                 room_type_ok = (
                     room.room_type == "lab"
-                    if session.subject.requires_lab
+                    if needs_lab_room
                     else room.room_type != "lab"
                 )
                 add_check("Room type", "Hard", room_type_ok)
@@ -750,21 +895,25 @@ def build_timetable_accuracy_report(
                     add_violation(_violation(
                         "Room type", "Hard",
                         f"Subject {session.subject.code} requires "
-                        f"{'a laboratory' if session.subject.requires_lab else 'a non-laboratory room'}, "
+                        f"{'a laboratory' if needs_lab_room else 'a non-laboratory room'}, "
                         f"but room {room.room_number} is type {room.room_type}.",
                         "Assign a room whose configured type matches the subject requirement.",
                         session, room=room,
                     ))
 
             if session.section and "RoomCapacityConstraint" in ontology_constraints["hard"]:
-                capacity_ok = room.capacity >= session.section.student_count
+                effective_students = session.section.student_count or 0
+                if _session_is_lab(session) and (session.batch or "").strip():
+                    num_batches = len(session.section.student_batches) if session.section.student_batches else 3
+                    effective_students = math.ceil(effective_students / max(1, num_batches))
+                capacity_ok = room.capacity >= effective_students
                 add_check("Room capacity", "Hard", capacity_ok)
                 if not capacity_ok:
                     add_violation(_violation(
                         "Room capacity", "Hard",
                         f"Room {room.room_number} holds {room.capacity} students, below "
-                        f"section size {session.section.student_count}.",
-                        "Assign a room with capacity at least equal to the section size.",
+                        f"required capacity {effective_students}.",
+                        "Assign a room with capacity at least equal to the section or batch size.",
                         session, room=room,
                     ))
 
@@ -1101,20 +1250,53 @@ def build_timetable_accuracy_report(
     lab_sessions = [item["session"] for item in placements if _session_is_lab(item["session"])]
     theory_sessions = [item["session"] for item in placements if not _session_is_lab(item["session"])]
 
+    subject_freq_map = {}
+    for item in placements:
+        sess = item["session"]
+        subj = sess.subject
+        code = subj.code if subj else "UNKNOWN"
+        if code not in subject_freq_map:
+            subject_freq_map[code] = {
+                "subject_code": code,
+                "subject_name": subj.name if subj else code,
+                "theory_sessions": 0,
+                "lab_sessions": 0,
+                "total_hours": 0.0,
+            }
+        entry = subject_freq_map[code]
+        if _session_is_lab(sess):
+            entry["lab_sessions"] += 1
+        else:
+            entry["theory_sessions"] += 1
+        entry["total_hours"] = round(entry["total_hours"] + item["timing"]["minutes"] / 60, 2)
+    subject_frequencies = sorted(
+        subject_freq_map.values(), key=lambda x: (-x["total_hours"], x["subject_code"])
+    )
+
+    timetable_meta = {
+        "id": None if context.get("multi_semester") else context["timetable"].id,
+        "name": (
+            f"All Active Timetables ({', '.join(t.semester.name for t in context['timetables'] if t.semester)})"
+            if context.get("multi_semester")
+            else context["timetable"].name
+        ),
+        "semester_id": context["semester"].id if context["semester"] else None,
+        "semester": (
+            "All Semesters"
+            if context.get("multi_semester")
+            else (context["semester"].name if context["semester"] else None)
+        ),
+        "academic_year": _academic_year(context["semester"] or context["timetable"].semester),
+        "generated_at": (
+            context["timetable"].generated_at.isoformat()
+            if context["timetable"].generated_at else None
+        ),
+    }
+
     return {
         "generated_at": datetime.utcnow().isoformat() + "Z",
         "filters": context["filters"],
-        "timetable": {
-            "id": context["timetable"].id,
-            "name": context["timetable"].name,
-            "semester_id": context["semester"].id if context["semester"] else None,
-            "semester": context["semester"].name if context["semester"] else None,
-            "academic_year": _academic_year(context["semester"]),
-            "generated_at": (
-                context["timetable"].generated_at.isoformat()
-                if context["timetable"].generated_at else None
-            ),
-        },
+        "timetable": timetable_meta,
         "summary": {
             "total_scheduled_sessions": len(placements),
             "total_theory_sessions": len(theory_sessions),
@@ -1136,6 +1318,7 @@ def build_timetable_accuracy_report(
             "hard": sorted(ontology_constraints["hard"]),
             "soft": sorted(ontology_constraints["soft"]),
         },
+        "subject_frequencies": subject_frequencies,
         "violations": violations,
         "unsupported_constraints": [
             "Designation, attendance/completion, institution opening hours, configurable "
@@ -1172,8 +1355,12 @@ def build_faculty_workload_report(context, teacher_id=None, hard_weight=0.8, sof
     summary = {
         "faculty_count": len(rows),
         "underloaded": sum(row["workload_status"] == "Underloaded" for row in rows),
-        "optimal": sum(row["workload_status"] == "Optimal" for row in rows),
+        "optimal": sum(row["workload_status"] in ("Normal Load", "Optimal") for row in rows),
+        "normal_load": sum(row["workload_status"] in ("Normal Load", "Optimal") for row in rows),
         "overloaded": sum(row["workload_status"] == "Overloaded" for row in rows),
+        "cannot_determine": sum(
+            str(row["workload_status"]).startswith("Cannot determine") for row in rows
+        ),
         "expected_hours": round(sum(
             row["expected_hours_per_week"] or 0
             for row in rows
@@ -1196,9 +1383,11 @@ def build_faculty_workload_report(context, teacher_id=None, hard_weight=0.8, sof
             status: summary[key]
             for status, key in (
                 ("Underloaded", "underloaded"),
-                ("Optimal", "optimal"),
+                ("Normal Load", "normal_load"),
                 ("Overloaded", "overloaded"),
+                ("Cannot determine", "cannot_determine"),
             )
+            if summary[key] > 0 or status != "Cannot determine"
         },
     }
 
@@ -1272,7 +1461,8 @@ def _format_worksheet(ws, title, report, headers, rows):
     # Data rows starting at row 6
     for row_idx, row_data in enumerate(rows, start=6):
         for col_idx, val in enumerate(row_data, start=1):
-            cell = ws.cell(row=row_idx, column=col_idx, value=val if val is not None else "N/A")
+            display_val = val if (val is not None and val != "") else "-"
+            cell = ws.cell(row=row_idx, column=col_idx, value=display_val)
             cell.font = Font(name="Calibri", size=10)
             cell.border = cell_border
             if isinstance(val, (int, float)):
@@ -1312,32 +1502,34 @@ def generate_faculty_workload_excel(report):
     # Sheet 2: Faculty Workload
     ws_faculty = wb.create_sheet(title="Faculty Workload")
     faculty_headers = [
-        "Faculty", "Designation", "Department", "Expected h/w", "Limit h/w",
-        "Expected sessions", "Actual h/w", "Difference (Expected - Actual)",
-        "Theory sessions", "Lab sessions", "Teaching periods", "Theory hours", "Lab hours",
-        "Sections", "Subjects", "Working days", "Max sessions/day", "Status"
+        "Faculty Name", "Designation", "Department", "Limit h/w",
+        "Theory Hours", "Lab Hours", "Project / Other Hours", "Total Weekly Hours",
+        "Theory sessions", "Lab sessions", "Project sessions", "Teaching periods",
+        "Sections", "Subjects", "Working days", "Max sessions/day",
+        "Availability Status", "Workload Status", "Workload Calculation"
     ]
     faculty_rows = []
     for f in report.get("faculty", []):
         faculty_rows.append([
             f.get("faculty_name"),
-            f.get("designation") or "Unavailable",
-            f.get("department") or "Unavailable",
-            f.get("expected_hours_per_week"),
+            f.get("designation") or "Not provided",
+            f.get("department") or "Not provided",
             f.get("maximum_hours_per_week"),
-            f.get("expected_sessions_per_week"),
-            f.get("actual_hours_per_week"),
-            f.get("workload_difference"),
-            f.get("theory_sessions"),
-            f.get("lab_sessions"),
-            f.get("teaching_periods"),
             f.get("theory_hours"),
             f.get("lab_hours"),
+            f.get("project_hours", 0),
+            f.get("actual_hours_per_week"),
+            f.get("theory_sessions"),
+            f.get("lab_sessions"),
+            f.get("project_sessions", 0),
+            f.get("teaching_periods"),
             f.get("sections_handled"),
             f.get("subjects_handled"),
             f.get("working_days"),
             f.get("maximum_sessions_in_one_day"),
+            f.get("availability_status"),
             f.get("workload_status"),
+            f.get("workload_calculation"),
         ])
     _format_worksheet(ws_faculty, "Faculty Workload Comparison", report, faculty_headers, faculty_rows)
 

@@ -1,5 +1,1183 @@
 [
   {
+    "model_version": "v20261207140717",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-07T14:07:17.331743+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261207140717.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261207135238",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-07T13:52:38.356174+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261207135238.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261207130442",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-07T13:04:42.458729+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261207130442.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203113417",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T11:34:17.902262+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203113417.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203111532",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T11:15:32.984537+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203111532.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203103735",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T10:37:35.986747+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203103735.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203102015",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T10:20:15.601474+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203102015.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203101910",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T10:19:10.386457+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203101910.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203093626",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T09:36:26.119466+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203093626.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203093608",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T09:36:08.800573+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203093608.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203092537",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T09:25:37.769595+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203092537.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203092251",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T09:22:51.416105+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203092251.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203090549",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T09:05:49.293635+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203090549.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203084423",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T08:44:23.741669+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203084423.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203083334",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T08:33:34.673406+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203083334.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203083024",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T08:30:24.326813+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203083024.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261203080557",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-03T08:05:57.463704+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 97,
+    "metrics": {
+      "accuracy": 0.84,
+      "cv_accuracy": 0.7826315789473683,
+      "precision": 0.88,
+      "recall": 0.84,
+      "f1_score": 0.8368831168831169,
+      "confusion_matrix": [
+        [
+          12,
+          0
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.48,
+      "test_samples": 25,
+      "train_samples": 72
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 120,
+      "deduplicated_records": 97,
+      "valid_records": 97,
+      "class_counts": {
+        "Theory": 49,
+        "Lab": 48
+      },
+      "semester_counts": {
+        "3": 43,
+        "5": 37,
+        "7": 17
+      },
+      "subject_type_counts": {
+        "Theory": 69,
+        "Lab": 28
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261203080557.joblib",
+    "status": "available"
+  },
+  {
+    "model_version": "v20261202161405",
+    "algorithm": "RandomForestClassifier",
+    "trained_at": "2026-12-02T16:14:05.748390+00:00",
+    "feature_columns": [
+      "faculty_id",
+      "subject_code",
+      "semester",
+      "subject_type",
+      "credits",
+      "theory_hours",
+      "lab_hours",
+      "preference",
+      "experience_years",
+      "department"
+    ],
+    "feature_count": 10,
+    "training_dataset_size": 60,
+    "metrics": {
+      "accuracy": 0.8,
+      "precision": 0.8071428571428572,
+      "recall": 0.8,
+      "f1_score": 0.8,
+      "confusion_matrix": [
+        [
+          6,
+          2
+        ],
+        [
+          1,
+          6
+        ]
+      ],
+      "labels": [
+        "Lab",
+        "Theory"
+      ],
+      "baseline_accuracy": 0.5333333333333333,
+      "test_samples": 15,
+      "train_samples": 45
+    },
+    "dataset_status": {
+      "status": "ready",
+      "reason": null,
+      "records": 60,
+      "deduplicated_records": 60,
+      "valid_records": 60,
+      "class_counts": {
+        "Lab": 31,
+        "Theory": 29
+      },
+      "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
+    },
+    "model_file": "v20261202161405.joblib",
+    "status": "available"
+  },
+  {
     "model_version": "v20261124080914",
     "algorithm": "RandomForestClassifier",
     "trained_at": "2026-11-24T08:09:14.852398+00:00",

@@ -101,28 +101,42 @@ class UnifiedCSVImporter:
         'department_name': 'department',
         'dept': 'department',
         'dept_name': 'department',
+        'branch': 'department',
+        'program': 'department',
         'semester_number': 'semester',
         'sem': 'semester',
+        'term': 'semester',
         'class': 'section',
         'class_section': 'section',
         'assigned_section': 'section',
+        'division': 'section',
+        'section_name': 'section',
         'teacher_name': 'teacher',
         'faculty': 'teacher',
         'faculty_name': 'teacher',
         'staff_name': 'teacher',
+        'staff': 'teacher',
+        'instructor': 'teacher',
+        'lecturer': 'teacher',
         'email': 'teacher_email',
         'teacher_email': 'teacher_email',
         'faculty_email': 'teacher_email',
         'college_email': 'teacher_email',
         'subject_name': 'subject',
+        'subject_title': 'subject',
         'subject_code': 'subject_code',
         'course_code': 'subject_code',
         'course': 'subject',
         'course_name': 'subject',
+        'course_title': 'subject',
         'code': 'subject_code',
         'classroom': 'room',
         'classroom_name': 'room',
         'room_name': 'room',
+        'room_number': 'room',
+        'room_no': 'room',
+        'venue': 'room',
+        'hall': 'room',
         'classroom_type': 'room_type',
         'type': 'room_type',
         'subject_type': 'subject_type',
@@ -130,6 +144,10 @@ class UnifiedCSVImporter:
         'has_lab': 'has_lab',
         'lab': 'has_lab',
         'requires_lab': 'has_lab',
+        'hours': 'weekly_hours',
+        'hours_per_week': 'weekly_hours',
+        'hours_week': 'weekly_hours',
+        'weekly_hours': 'weekly_hours',
         'batch': 'batch',
         'lab_batch': 'batch',
         'student_batch': 'batch',
@@ -149,6 +167,7 @@ class UnifiedCSVImporter:
         ('12:20', '13:20'),
         ('14:00', '15:00'),
         ('15:00', '16:00'),
+        ('16:00', '17:00'),
     ]
     THEORY_SLOT_DEFINITIONS = [
         ('09:00', '10:00'),
@@ -157,6 +176,7 @@ class UnifiedCSVImporter:
         ('12:20', '13:20'),
         ('14:00', '15:00'),
         ('15:00', '16:00'),
+        ('16:00', '17:00'),
     ]
     LAB_SLOT_DEFINITION = ('14:00', '16:00')
     DEFAULT_LECTURE_ROOMS = [
@@ -491,17 +511,10 @@ class UnifiedCSVImporter:
                 values = record['values']
                 room_number = str(values.get('room_number') or values.get('room_name') or values['room_id']).strip()
                 room_type = cls._normalize_imported_room_type(values.get('room_type'))
-                room = Room.query.filter_by(
-                    institution_id=institution_id,
-                    room_number=room_number,
-                    room_type=room_type,
+                room = Room.query.filter(
+                    Room.institution_id == institution_id,
+                    db.func.lower(Room.room_number) == room_number.lower(),
                 ).first()
-                if not room:
-                    # Older SQLite schemas may enforce uniqueness by room number alone.
-                    room = Room.query.filter_by(
-                        institution_id=institution_id,
-                        room_number=room_number,
-                    ).first()
                 if not room:
                     room = Room(
                         id=str(uuid.uuid4()),
@@ -527,6 +540,7 @@ class UnifiedCSVImporter:
                 values = record['values']
                 department = departments[str(values['department']).strip().casefold()]
                 faculty_id = str(values['faculty_id']).strip()
+                faculty_name = str(values['faculty_name']).strip()
                 email = cls._normalize_email(values.get('email') or '')
                 teacher = Teacher.query.join(Department).filter(
                     Department.institution_id == institution_id,
@@ -540,9 +554,13 @@ class UnifiedCSVImporter:
                     ).first()
                     if user:
                         teacher = Teacher.query.filter_by(user_id=user.id).first()
+                if not user:
+                    user = cls._find_teacher_user(institution_id, faculty_name)
+                    if user:
+                        teacher = Teacher.query.filter_by(user_id=user.id).first()
 
                 if not user:
-                    name_parts = str(values['faculty_name']).strip().split()
+                    name_parts = faculty_name.split()
                     email = email or f'{cls._slugify(faculty_id)}.{institution_id[:8]}@noemail.local'
                     user = User(
                         id=str(uuid.uuid4()),
@@ -560,11 +578,17 @@ class UnifiedCSVImporter:
                     db.session.add(user)
                     db.session.flush()
                 else:
-                    name_parts = str(values['faculty_name']).strip().split()
+                    name_parts = faculty_name.split()
                     user.first_name = name_parts[0] if name_parts else user.first_name
                     user.last_name = ' '.join(name_parts[1:]) if len(name_parts) > 1 else ''
-                    if email:
-                        user.email = email
+                    if email and email != user.email.lower():
+                        email_taken = User.query.filter(
+                            User.institution_id == institution_id,
+                            db.func.lower(User.email) == email,
+                            User.id != user.id,
+                        ).first()
+                        if not email_taken:
+                            user.email = email
                 user.is_active = str(values.get('status') or 'active').strip().lower() not in {
                     'inactive', 'disabled', 'false', 'no',
                 }
@@ -579,6 +603,9 @@ class UnifiedCSVImporter:
                     db.session.add(teacher)
                 teacher.department_id = department.id
                 teacher.employee_id = faculty_id
+                teacher.designation = str(values.get('designation') or '').strip() or cls._infer_designation(faculty_name)
+                if values.get('phone'):
+                    teacher.phone = str(values['phone']).strip()
                 if values.get('max_hours_per_week') is not None:
                     teacher.max_hours_per_week = int(values['max_hours_per_week'])
                 teachers_by_id[faculty_id.casefold()] = teacher
@@ -604,34 +631,44 @@ class UnifiedCSVImporter:
                     db.session.add(subject)
                 subject.name = str(values['subject_name']).strip()
                 subject.credits = float(values.get('credits') or 0)
-                subject.hours_per_week = int(
-                    values.get('hours_per_week')
-                    if values.get('hours_per_week') is not None
-                    else sum(
-                        int(values.get(field) or 0)
-                        for field in ('theory_hours', 'tutorial_hours')
-                    ) + (int(values['lab_hours']) if isinstance(values.get('lab_hours'), (int, float)) else 0)
-                )
+                theory_h = values.get('theory_hours')
+                tutorial_h = values.get('tutorial_hours')
+                raw_lab = values.get('lab_hours')
+                numeric_lab_hours = None
+                if isinstance(raw_lab, (int, float)):
+                    numeric_lab_hours = float(raw_lab)
+                elif isinstance(raw_lab, str):
+                    lab_match = re.search(r'\d+(?:\.\d+)?', raw_lab)
+                    if lab_match:
+                        numeric_lab_hours = float(lab_match.group(0))
+                has_explicit_lab_hours = numeric_lab_hours is not None and numeric_lab_hours > 0
                 subject_type = str(values.get('type') or '').strip().lower()
-                numeric_lab_hours = values.get('lab_hours')
-                has_explicit_lab_hours = isinstance(numeric_lab_hours, (int, float)) and numeric_lab_hours > 0
                 subject.requires_lab = (
                     subject_type in {'lab', 'laboratory', 'practical'}
-                    or (not subject_type and has_explicit_lab_hours)
+                    or has_explicit_lab_hours
                 )
-                subject.lab_hours = (
-                    float(numeric_lab_hours)
-                    if subject.requires_lab and has_explicit_lab_hours
-                    else None
-                )
+                subject.lab_hours = numeric_lab_hours if (subject.requires_lab and has_explicit_lab_hours) else (2.0 if subject_type in {'lab', 'laboratory', 'practical'} else None)
+                if theory_h is not None:
+                    subject.theory_hours = int(theory_h)
+                else:
+                    subject.theory_hours = 0 if subject_type in {'lab', 'laboratory', 'practical'} else int(values.get('hours_per_week') or 0)
+                explicit_hpw = values.get('hours_per_week')
+                computed_total = int(subject.theory_hours or 0) + int(tutorial_h or 0) + int(subject.lab_hours or 0)
+                if explicit_hpw is not None:
+                    subject.hours_per_week = max(int(explicit_hpw), computed_total) if (subject.theory_hours and subject.lab_hours) else int(explicit_hpw)
+                else:
+                    subject.hours_per_week = computed_total
                 subjects_by_code[code.casefold()] = subject
 
-            for record in data.get('faculty_subject', []):
-                values = record['values']
-                teacher = teachers_by_id[str(values['faculty_id']).strip().casefold()]
-                subject = subjects_by_code[str(values['subject_code']).strip().casefold()]
-                if subject not in teacher.subjects:
-                    teacher.subjects.append(subject)
+            if 'faculty_subject' in data:
+                for teacher in teachers_by_id.values():
+                    teacher.subjects.clear()
+                for record in data.get('faculty_subject', []):
+                    values = record['values']
+                    teacher = teachers_by_id.get(str(values['faculty_id']).strip().casefold())
+                    subject = subjects_by_code.get(str(values['subject_code']).strip().casefold())
+                    if teacher and subject and subject not in teacher.subjects:
+                        teacher.subjects.append(subject)
 
             if 'faculty_availability' in data:
                 imported_teacher_ids = set()
@@ -775,7 +812,7 @@ class UnifiedCSVImporter:
             'classrooms': ('room_id',),
             'faculty': ('faculty_id',),
             'faculty_availability': ('faculty_id', 'day', 'start_time', 'end_time'),
-            'faculty_subject': ('faculty_id', 'subject_code', 'role'),
+            'faculty_subject': ('faculty_id', 'subject_code', 'section', 'role'),
             'programs': ('program_id',),
             'room_availability': ('room_id', 'day', 'start_time', 'end_time'),
             'sections': ('section_id',),
@@ -818,6 +855,7 @@ class UnifiedCSVImporter:
                         payload=payload,
                     )
                     db.session.add(imported_record)
+                    existing_records[record_key] = imported_record
 
     @staticmethod
     def _normalize_imported_room_type(value):
@@ -1168,22 +1206,32 @@ class UnifiedCSVImporter:
         ]
         return any(keyword in subject for keyword in practical_keywords)
 
+    @staticmethod
+    def _infer_semester_from_code(subject_code: str, subject_name: str = '') -> str:
+        for text in (subject_code, subject_name):
+            match = re.search(r'(?:BCS|BCK|BCSL|BRM|BRMK|BESK|BME|21[A-Z]{2,3})([1-8])', str(text or '').upper())
+            if match:
+                return match.group(1)
+        return '3'
+
     @classmethod
     def _extract_flexible_assignments(cls, rows: List[Dict[str, str]]) -> List[Dict[str, str]]:
         grouped_assignments: Dict[Tuple[str, str, str, str], List[Dict[str, str]]] = {}
         for row_number, row in enumerate(rows, start=2):
-            teacher = row.get('teacher', '').strip()
-            subject = row.get('subject', '').strip()
-            department = row.get('department', '').strip()
-            semester = row.get('semester', '').strip()
-            if not teacher or not subject or not department or not semester:
+            subject = (row.get('subject') or row.get('subject_code') or '').strip()
+            if not subject:
                 continue
+            teacher = (row.get('teacher') or '').strip() or 'Faculty TBD'
+            department = (row.get('department') or '').strip() or 'CSE'
+            semester = (row.get('semester') or '').strip() or cls._infer_semester_from_code(
+                row.get('subject_code', ''), subject
+            )
 
             key = (
-                row.get('subject_id') or subject.lower(),
+                row.get('subject_id') or row.get('subject_code') or subject.lower(),
                 department.lower(),
                 semester.lower(),
-                row.get('section', '').lower(),
+                (row.get('section') or 'A').lower(),
             )
 
             assignment = dict(row)
@@ -1806,15 +1854,22 @@ class UnifiedCSVImporter:
 
     @classmethod
     def _get_or_create_department(cls, institution_id: str, name: str) -> Department:
-        code = cls._slugify(name).upper()[:12]
-        department = Department.query.filter_by(institution_id=institution_id, code=code).first()
+        cleaned_name = name.strip()
+        code = cls._slugify(cleaned_name).upper()[:12]
+        department = Department.query.filter(
+            Department.institution_id == institution_id,
+            db.or_(
+                db.func.lower(Department.code) == code.lower(),
+                db.func.lower(Department.name) == cleaned_name.lower(),
+            ),
+        ).first()
         if department:
             return department
 
         department = Department(
             id=str(uuid.uuid4()),
             institution_id=institution_id,
-            name=name.strip(),
+            name=cleaned_name,
             code=code,
         )
         db.session.add(department)
@@ -1926,17 +1981,44 @@ class UnifiedCSVImporter:
         db.session.flush()
         return user, teacher
 
+    @staticmethod
+    def _normalize_person_name(name: str) -> str:
+        cleaned = re.sub(r'^(?:dr|prof|mr|mrs|ms|miss|shri|smt)\.?\s+', '', str(name or '').strip(), flags=re.I)
+        cleaned = re.sub(r'[^a-z0-9]+', ' ', cleaned.lower()).strip()
+        return cleaned
+
+    @staticmethod
+    def _infer_designation(name: str) -> str:
+        lower = str(name or '').strip().lower()
+        if lower.startswith('dr'):
+            return 'Associate Professor'
+        if lower.startswith('prof'):
+            return 'Assistant Professor'
+        if lower.startswith(('mr', 'mrs', 'ms')):
+            return 'Assistant Professor'
+        return 'Faculty'
+
     @classmethod
     def _find_teacher_user(cls, institution_id: str, teacher_name: str) -> User | None:
         parts = teacher_name.strip().split()
         first_name = parts[0] if parts else 'Teacher'
         last_name = ' '.join(parts[1:]) if len(parts) > 1 else ''
-        return User.query.filter_by(
+        exact = User.query.filter_by(
             institution_id=institution_id,
             first_name=first_name,
             last_name=last_name,
             role='teacher',
         ).first()
+        if exact:
+            return exact
+        target_norm = cls._normalize_person_name(teacher_name)
+        if not target_norm:
+            return None
+        for candidate in User.query.filter_by(institution_id=institution_id, role='teacher').all():
+            full_name = f"{candidate.first_name or ''} {candidate.last_name or ''}".strip()
+            if cls._normalize_person_name(full_name) == target_norm:
+                return candidate
+        return None
 
     @staticmethod
     def _normalize_email(email: str) -> str:
@@ -2008,10 +2090,9 @@ class UnifiedCSVImporter:
         is_lab = cls._is_lab_room(normalized_room, room_type_hint)
         room_type = 'lab' if is_lab else 'lecture'
 
-        existing = Room.query.filter_by(
-            institution_id=institution_id,
-            room_number=normalized_room,
-            room_type=room_type,
+        existing = Room.query.filter(
+            Room.institution_id == institution_id,
+            db.func.lower(Room.room_number) == normalized_room.lower(),
         ).first()
         if existing:
             if is_lab and existing.room_type != 'lab':
@@ -2019,14 +2100,12 @@ class UnifiedCSVImporter:
                 existing.has_computers = True
             return existing
 
-        # Same room number can legitimately exist in multiple room types (e.g. L1-10 lecture + L1-10 lab).
-        # Never collapse these into one row; preserve the underlying room identity and type.
         room = Room(
             id=str(uuid.uuid4()),
             institution_id=institution_id,
             name=f"{normalized_room} ({room_type.title()})" if normalized_room and room_type != 'lecture' else normalized_room,
             room_number=normalized_room,
-            capacity=60,
+            capacity=30 if is_lab else 60,
             room_type=room_type,
             building='Auto Imported',
             floor=0,

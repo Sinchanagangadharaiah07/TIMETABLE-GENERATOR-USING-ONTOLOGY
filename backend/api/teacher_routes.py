@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from api.utils import get_current_user, log_audit, require_admin
 from extensions import db
-from models.db_models import ClassSession, Subject, Teacher, Timetable, UnavailableSlot, User
+from models.db_models import ClassSession, Department, Subject, Teacher, Timetable, UnavailableSlot, User
 
 teacher_bp = Blueprint('teacher', __name__)
 teacher_workload_bp = Blueprint('teacher_workload', __name__)
@@ -49,7 +49,7 @@ def _serialize_teacher_details(teacher):
             _serialize_subject(subject) for subject in list(teacher.subjects)[:3]
         ],
         'available_days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-        'available_time': '09:00-16:00',
+        'available_time': '09:00-17:00',
         'preferred_slots': [],
         'unavailable_slots': [{
             'id': slot.id,
@@ -136,13 +136,15 @@ def _serialize_schedule_session(session):
 
 
 def _batch_label(session):
+    stored = (getattr(session, 'batch', None) or '').strip().upper()
+    if stored:
+        return stored
     section_name = (session.section.name if session.section else '') or ''
     upper_name = section_name.upper()
-    for label in ('A1', 'A2', 'B1', 'B2'):
+    for label in ('A1', 'A2', 'A3', 'B1', 'B2', 'B3'):
         if label in upper_name:
             return label
-    labels = ('A1', 'A2', 'B1', 'B2')
-    return labels[abs(hash(session.id or section_name)) % len(labels)]
+    return ''
 
 
 def _parse_time(value):
@@ -396,3 +398,160 @@ def get_schedule():
             if session.time_slot else None
         ),
     } for session in sessions]), 200
+
+
+@teacher_bp.route('/subjects-catalog', methods=['GET'])
+@jwt_required()
+def get_subjects_catalog():
+    institution_id = get_jwt().get('institution_id')
+    department_id = request.args.get('department_id')
+    query = Subject.query.join(Subject.department).filter(Department.institution_id == institution_id)
+    if department_id:
+        query = query.filter(Subject.department_id == department_id)
+    subjects = query.order_by(Subject.code, Subject.name).all()
+    return jsonify([{
+        'id': s.id,
+        'code': s.code,
+        'name': s.name,
+        'department_id': s.department_id,
+        'department': s.department.name if s.department else None,
+        'requires_lab': bool(s.requires_lab),
+        'hours_per_week': s.hours_per_week,
+        'theory_hours': getattr(s, 'theory_hours', None),
+        'lab_hours': getattr(s, 'lab_hours', None),
+        'sections': [{'id': sec.id, 'name': sec.name} for sec in (s.sections or [])],
+    } for s in subjects]), 200
+
+
+@teacher_bp.route('/<teacher_id>', methods=['PATCH'])
+@jwt_required()
+@require_admin
+def update_teacher_profile(teacher_id):
+    institution_id = get_jwt().get('institution_id')
+    teacher = Teacher.query.get(teacher_id)
+    if not teacher or not teacher.user or teacher.user.institution_id != institution_id:
+        return jsonify({'error': 'Teacher not found'}), 404
+
+    data = request.get_json() or {}
+    user = teacher.user
+
+    # Name update
+    if 'full_name' in data and str(data['full_name']).strip():
+        parts = str(data['full_name']).strip().split(maxsplit=1)
+        user.first_name = parts[0]
+        user.last_name = parts[1] if len(parts) > 1 else ''
+    if 'first_name' in data and str(data['first_name']).strip():
+        user.first_name = str(data['first_name']).strip()
+    if 'last_name' in data:
+        user.last_name = str(data['last_name'] or '').strip()
+
+    # Email uniqueness check
+    if 'email' in data and str(data['email']).strip():
+        new_email = str(data['email']).strip().lower()
+        dup_email = User.query.filter(
+            User.institution_id == institution_id,
+            db.func.lower(User.email) == new_email,
+            User.id != user.id,
+        ).first()
+        if dup_email:
+            return jsonify({'error': f'Email {new_email} is already in use by another user.'}), 409
+        user.email = new_email
+
+    # Employee / Faculty ID uniqueness check
+    if 'employee_id' in data and str(data['employee_id']).strip():
+        new_emp = str(data['employee_id']).strip()
+        dup_emp = Teacher.query.join(Teacher.user).filter(
+            User.institution_id == institution_id,
+            db.func.lower(Teacher.employee_id) == new_emp.lower(),
+            Teacher.id != teacher.id,
+        ).first()
+        if dup_emp:
+            return jsonify({'error': f'Faculty ID {new_emp} is already assigned to another faculty member.'}), 409
+        teacher.employee_id = new_emp
+
+    if 'phone' in data:
+        teacher.phone = str(data['phone'] or '').strip() or None
+    if 'designation' in data:
+        teacher.designation = str(data['designation'] or '').strip() or None
+
+    if 'department_id' in data and data['department_id']:
+        dept = Department.query.filter_by(id=data['department_id'], institution_id=institution_id).first()
+        if not dept:
+            return jsonify({'error': 'Selected department not found.'}), 404
+        teacher.department_id = dept.id
+
+    if 'status' in data:
+        is_active = str(data['status']).strip().lower() == 'active'
+        user.is_active = is_active
+        teacher.is_on_leave = not is_active
+    if 'is_on_leave' in data:
+        teacher.is_on_leave = bool(data['is_on_leave'])
+
+    if data.get('weekly_workload') is not None or data.get('max_hours_per_week') is not None:
+        raw_week = data.get('weekly_workload') if data.get('weekly_workload') is not None else data.get('max_hours_per_week')
+        teacher.max_hours_per_week = max(1, min(40, int(raw_week)))
+    if data.get('max_classes_per_day') is not None or data.get('max_hours_per_day') is not None:
+        raw_day = data.get('max_classes_per_day') if data.get('max_classes_per_day') is not None else data.get('max_hours_per_day')
+        teacher.max_hours_per_day = max(1, min(10, int(raw_day)))
+
+    if 'unavailable_slots_text' in data:
+        _replace_unavailable_slots_from_text(teacher, data.get('unavailable_slots_text'))
+
+    lab_capable = data.get('lab_capability')
+    if 'subject_ids' in data and isinstance(data['subject_ids'], list):
+        dedup_ids = list(dict.fromkeys([sid for sid in data['subject_ids'] if sid]))
+        subjects = Subject.query.filter(Subject.id.in_(dedup_ids)).all() if dedup_ids else []
+        wrong_dept = [s.code for s in subjects if s.department_id != teacher.department_id]
+        if wrong_dept:
+            return jsonify({
+                'error': f"Subjects {', '.join(wrong_dept)} do not belong to the faculty member's department."
+            }), 400
+        if lab_capable is False and any(s.requires_lab for s in subjects):
+            return jsonify({
+                'error': 'Cannot assign laboratory subjects when Lab Capability is set to No.'
+            }), 400
+        teacher.subjects = subjects
+
+    db.session.flush()
+
+    # Check active timetable clashes & workload after update
+    active_sessions = ClassSession.query.join(ClassSession.timetable).filter(
+        Timetable.institution_id == institution_id,
+        Timetable.is_active == True,
+        ClassSession.is_scheduled == True,
+        db.or_(ClassSession.teacher_id == teacher.id, ClassSession.secondary_teacher_id == teacher.id),
+    ).all()
+    slot_seen = set()
+    clash_count = 0
+    assigned_hours = 0
+    for sess in active_sessions:
+        assigned_hours += (sess.duration_slots or 1)
+        key = (sess.day_of_week, sess.time_slot_id)
+        if key in slot_seen:
+            clash_count += 1
+        else:
+            slot_seen.add(key)
+
+    log_audit(
+        'teacher.profile.update',
+        'teacher',
+        teacher.id,
+        f'Updated faculty profile for {user.email}',
+        institution_id=institution_id,
+    )
+    db.session.commit()
+
+    details = _serialize_teacher_details(teacher)
+    details.update({
+        'employee_id': teacher.employee_id,
+        'phone': teacher.phone,
+        'designation': teacher.designation,
+        'department_id': teacher.department_id,
+        'validation': {
+            'assigned_hours': assigned_hours,
+            'max_hours_per_week': teacher.max_hours_per_week,
+            'overloaded': bool(teacher.max_hours_per_week and assigned_hours > teacher.max_hours_per_week),
+            'clash_count': clash_count,
+        },
+    })
+    return jsonify(details), 200

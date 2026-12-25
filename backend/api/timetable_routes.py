@@ -32,9 +32,13 @@ def _serialize_timetable(timetable, session_filter=None):
         original_end_time = end_time
         
         # For LABs with 2 slots, extend end time for display
-        if is_lab and duration_slots >= 2 and start_time and end_time:
+        if (is_lab or duration_slots >= 2) and duration_slots >= 2 and start_time and end_time:
             from datetime import datetime, timedelta
-            end_time = (datetime.combine(datetime.min, original_end_time) + timedelta(hours=1)).time() if duration_slots == 2 else original_end_time
+            slot_mins = max(
+                1,
+                int((datetime.combine(datetime.min, original_end_time) - datetime.combine(datetime.min, start_time)).total_seconds() // 60),
+            )
+            end_time = (datetime.combine(datetime.min, start_time) + timedelta(minutes=slot_mins * duration_slots)).time()
         
         original_time_slot = None
         if start_time and original_end_time:
@@ -62,15 +66,22 @@ def _serialize_timetable(timetable, session_filter=None):
             'section': session.section.name if session.section else None,
             'section_id': session.section_id,
             'batch': getattr(session, 'batch', None) or '',
+            'room_id': session.room_id,
             'room': session.room.room_number if session.room else None,
             'room_type': session.room.room_type if session.room else None,
-            'is_lab': is_lab,
+            'is_lab': bool(is_lab or duration_slots >= 2),
             'duration_slots': duration_slots,
             'time_slot': original_time_slot,
             'time_slot_display': time_slot_display,
             'start_time': start_time.strftime('%H:%M') if start_time else None,
             'end_time': end_time.strftime('%H:%M') if end_time else None,
         })
+
+    dept_ids = sorted({
+        session.subject.department_id
+        for session in timetable.class_sessions
+        if session.subject and session.subject.department_id
+    })
 
     return {
         'id': timetable.id,
@@ -80,7 +91,9 @@ def _serialize_timetable(timetable, session_filter=None):
         'constraint_violations': timetable.constraint_violations,
         'is_active': timetable.is_active,
         'semester': timetable.semester.name if timetable.semester else None,
+        'semester_number': timetable.semester.semester_number if timetable.semester else None,
         'semester_id': timetable.semester_id,
+        'department_ids': dept_ids,
         'created_at': timetable.created_at.isoformat() if timetable.created_at else None,
         'sessions': sessions,
     }

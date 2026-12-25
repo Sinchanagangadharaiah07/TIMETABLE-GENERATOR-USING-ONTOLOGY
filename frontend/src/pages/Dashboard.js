@@ -95,6 +95,7 @@ const initialFilters = {
   dept: '',
   sem: '',
   section: '',
+  batch: '',
 };
 
 const initialTeacherFilters = {
@@ -128,12 +129,14 @@ const fixedTimelineColumns = [
   { type: 'break', key: 'break-13:20-14:00', label: 'Lunch Break', startTime: '13:20', endTime: '14:00' },
   { type: 'slot', key: 'slot-14:00-15:00', label: '14:00 - 15:00', slot: '14:00 - 15:00', startTime: '14:00', endTime: '15:00' },
   { type: 'slot', key: 'slot-15:00-16:00', label: '15:00 - 16:00', slot: '15:00 - 16:00', startTime: '15:00', endTime: '16:00' },
+  { type: 'slot', key: 'slot-16:00-17:00', label: '16:00 - 17:00', slot: '16:00 - 17:00', startTime: '16:00', endTime: '17:00' },
 ];
 
 const sessionCellKey = (session) => [
   session.day_of_week || '',
   session.start_time || '',
   session.end_time || '',
+  session.batch || '',
   // Prefer a human-friendly subject name/display when available
   session.subject_name || session.subject_display || session.subject || session.subject_code || session.subject_id || '',
   session.teacher_id || session.teacher || '',
@@ -142,9 +145,16 @@ const sessionCellKey = (session) => [
 
 const buildTimetableSections = (timetable, filters, lookupOptions) => {
   const seenSessions = new Set();
+  const batchFilter = (filters.batch || '').trim().toUpperCase();
   const sessions = (timetable.sessions || []).filter((session) => {
     if (!session.day_of_week || !session.start_time || !session.end_time) {
       return false;
+    }
+    if (batchFilter && session.is_lab) {
+      const sBatch = (session.batch || '').trim().toUpperCase();
+      if (sBatch && sBatch !== batchFilter) {
+        return false;
+      }
     }
     const key = sessionCellKey(session);
     if (seenSessions.has(key)) {
@@ -168,9 +178,14 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
 
   return Object.values(groupedBySection).map((sectionSessions) => {
     const timelineColumns = fixedTimelineColumns;
-    const rooms = Array.from(new Set(sectionSessions.map((session) => session.room).filter(Boolean)));
+    const theoryRooms = Array.from(new Set(
+      sectionSessions
+        .filter((session) => !(session.is_lab || session.duration_slots >= 2 || session.room_type === 'lab'))
+        .map((session) => session.room)
+        .filter(Boolean)
+    ));
 
-    // Track which sesssions have been consumed by multi-slot sessions (LABs)
+    // Track which sessions have been consumed by multi-slot sessions (LABs)
     const consumedSlots = new Set();
 
     const grid = timetableDayOrder.map((day) => ({
@@ -179,33 +194,35 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
         if (column.type === 'break') {
           return [];
         }
-        
+
         // Skip this slot if it's already been consumed by a multi-slot session
         if (consumedSlots.has(`${day}::${column.slot}`)) {
           return [];
         }
-        
+
         const matchingSessions = sectionSessions.filter((session) => {
           if (session.day_of_week !== day) {
             return false;
           }
 
-          return session.start_time === column.startTime && session.end_time === column.endTime;
+          return session.start_time === column.startTime;
         });
-        
-        // Check for multi-slot sessions (LABs with duration_slots >= 2)
+
+        // Check for multi-slot sessions (LABs / practicals / mini-projects)
         for (const session of matchingSessions) {
-          if (session.duration_slots >= 2) {
-            // Mark the next slots as consumed
-            for (let i = 1; i < session.duration_slots; i++) {
-              const nextSlotIndex = timelineColumns.findIndex(col => col.slot === column.slot) + i;
+          const span = (session.is_lab || session.duration_slots >= 2)
+            ? Math.max(2, Number(session.duration_slots || 2))
+            : Number(session.duration_slots || 1);
+          if (span >= 2) {
+            for (let i = 1; i < span; i++) {
+              const nextSlotIndex = timelineColumns.findIndex((col) => col.slot === column.slot) + i;
               if (nextSlotIndex < timelineColumns.length) {
                 consumedSlots.add(`${day}::${timelineColumns[nextSlotIndex].slot}`);
               }
             }
           }
         }
-        
+
         return matchingSessions;
       }),
     }));
@@ -214,7 +231,8 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
       sectionName: selectedSection?.name || sectionSessions[0]?.section || 'Section',
       semesterName: selectedSemester?.name || timetable.semester || 'Semester',
       departmentName: selectedDepartment?.name || sectionSessions[0]?.department || 'Department',
-      roomLabel: rooms.length > 0 ? rooms.join(', ') : 'Room not assigned',
+      theoryRoomLabel: theoryRooms.join(', '),
+      roomLabel: theoryRooms.length > 0 ? `Theory Classroom: ${theoryRooms.join(', ')}` : 'Theory Timetable',
       timelineColumns,
       grid,
     };
@@ -403,6 +421,7 @@ const Dashboard = () => {
   const [filters, setFilters] = useState(initialFilters);
   const [teacherFilters, setTeacherFilters] = useState(initialTeacherFilters);
   const [labFilters, setLabFilters] = useState(initialLabFilters);
+  const [labViewMode, setLabViewMode] = useState('subject');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
@@ -669,11 +688,6 @@ const Dashboard = () => {
 
   useEffect(() => {
     document.title = 'Academic Timetable';
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30000);
-    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -1534,7 +1548,7 @@ const Dashboard = () => {
   ).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const teacherDepartments = Array.from(new Set(teachers.map((teacher) => teacher.department).filter(Boolean))).sort();
   const labRooms = rooms.filter((room) => room.room_type === 'lab');
-  const labBatches = ['A1', 'A2', 'B1', 'B2'];
+  const labBatches = ['A1', 'A2', 'B1', 'B2', 'B3'];
   const labSubjects = Array.from(new Map(labTimetable.filter((session) => session.subject_id).map((session) => [
     session.subject_id,
     session.subject_code || session.subject,
@@ -1730,20 +1744,21 @@ const Dashboard = () => {
   const hasSessionData = allSessions.length > 0;
   const generatedTimetableCount = stats.totalTimetables || timetables.length;
   const totalSections = stats.totalSections || lookupOptions.sections.length;
-  const totalSubjects = allTeacherSubjects.length;
+  const totalSubjects = stats.totalSubjects || allTeacherSubjects.length;
   const detectedLabRooms = rooms.filter((room) => (
     String(room.room_type || '').toLowerCase() === 'lab'
     || String(room.name || '').toLowerCase().includes('lab')
   ));
   const classroomRooms = rooms.filter((room) => !detectedLabRooms.some((lab) => lab.id === room.id));
   const usedRoomIds = new Set(allSessions.map((session) => session.room_id || session.room).filter(Boolean));
-  const usedClassroomCount = classroomRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.name)).length;
-  const usedLabCount = detectedLabRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.name)).length;
+  const usedClassroomCount = classroomRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.room_number) || usedRoomIds.has(room.name)).length;
+  const usedLabCount = detectedLabRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.room_number) || usedRoomIds.has(room.name)).length;
   const scheduledSectionIds = new Set(allSessions.map((session) => session.section_id || session.section).filter(Boolean));
   const completionRate = totalSections > 0 ? Math.round((scheduledSectionIds.size / totalSections) * 100) : 0;
   const realDepartmentData = lookupOptions.departments.map((department, index) => {
     const scheduleCount = timetables.filter((timetable) => (
       timetable.department_id === department.id
+      || (timetable.department_ids || []).includes(department.id)
       || timetable.department === department.name
       || timetable.department_code === department.code
     )).length;
@@ -1752,61 +1767,49 @@ const Dashboard = () => {
       || session.department === department.name
       || session.department_code === department.code
     )).length;
-    return { name: department.code || department.name || `Department ${index + 1}`, generated: scheduleCount, scheduled: sessions, pending: Math.max(0, 6 - scheduleCount) };
-  }).filter((department) => department.generated > 0).slice(0, 6);
+    return { name: department.code || department.name || `Department ${index + 1}`, generated: scheduleCount, scheduled: sessions, pending: Math.max(0, totalSections - scheduledSectionIds.size) };
+  }).filter((department) => department.generated > 0 || department.scheduled > 0).slice(0, 6);
   const departmentChartData = realDepartmentData;
-  const realSubjectDistributionData = allTeacherSubjects.map((subject) => ({
-    name: subject.code || subject.name || 'Subject',
-    sessions: allSessions.filter((session) => (
-      session.subject_id === subject.id
-      || session.subject_code === subject.code
-      || session.subject === subject.name
-    )).length,
-  })).filter((subject) => subject.sessions > 0).sort((a, b) => b.sessions - a.sessions).slice(0, 6);
-  const subjectDistributionData = realSubjectDistributionData;
-  const realTeacherWorkloadData = teachers.map((teacher) => ({
-    name: teacher.full_name || `${teacher.first_name || ''} ${teacher.last_name || ''}`.trim() || 'Teacher',
-    sessions: allSessions.filter((session) => (
-      session.teacher_id === teacher.id
-      || session.secondary_teacher_id === teacher.id
-      || session.teacher === teacher.full_name
-    )).length,
-  })).filter((teacher) => teacher.sessions > 0).sort((a, b) => b.sessions - a.sessions).slice(0, 6);
-  const teacherWorkloadData = realTeacherWorkloadData;
-  const classroomUtilizationData = hasSessionData ? timetableDayOrder.map((day) => ({
-    day: day.slice(0, 3),
-    utilization: Math.round((allSessions.filter((session) => session.day_of_week === day && !detectedLabRooms.some((room) => room.id === session.room_id || room.name === session.room)).length / Math.max(1, classroomRooms.length)) * 100),
-  })) : [];
-  const labUtilizationData = hasSessionData && detectedLabRooms.length ? [
-    { name: 'Allocated', value: usedLabCount }, { name: 'Available', value: Math.max(0, detectedLabRooms.length - usedLabCount) },
-  ] : [{ name: 'Allocated', value: 0 }, { name: 'Available', value: 0 }];
-  const weeklyTrendData = hasSessionData ? timetableDayOrder.map((day) => ({
-    day: day.slice(0, 3),
-    sessions: allSessions.filter((session) => session.day_of_week === day).length,
-  })) : [];
-  const visibleCompletionRate = completionRate || 0;
+  const subjectCountsMap = allSessions.reduce((acc, session) => {
+    const label = session.subject_code || session.subject || 'Subject';
+    acc[label] = (acc[label] || 0) + 1;
+    return acc;
+  }, {});
+  const subjectDistributionData = Object.entries(subjectCountsMap)
+    .map(([name, sessions]) => ({ name, sessions }))
+    .sort((a, b) => b.sessions - a.sessions)
+    .slice(0, 8);
+  const classroomUtilizationData = hasSessionData ? timetableDayOrder.map((day) => {
+    const dayLectureCount = allSessions.filter((session) => session.day_of_week === day && !session.is_lab).length;
+    const capacitySlots = Math.max(1, classroomRooms.length * 6);
+    return {
+      day: day.slice(0, 3),
+      utilization: Math.min(100, Math.round((dayLectureCount / capacitySlots) * 100)),
+    };
+  }) : [];
+  const visibleCompletionRate = Math.min(100, completionRate || 0);
   const dashboardStats = [
     { label: 'Total Teachers', value: stats.totalTeachers || teachers.length, icon: FiUsers, accent: '#2563eb', trend: 'Live', helper: ' active faculty' },
-    { label: 'Total Subjects', value: totalSubjects, icon: FiBookOpen, accent: '#7c3aed', trend: 'Live', helper: ' assigned courses' },
+    { label: 'Total Subjects', value: totalSubjects, icon: FiBookOpen, accent: '#7c3aed', trend: 'Live', helper: ' curriculum courses' },
     { label: 'Departments', value: stats.totalDepartments || lookupOptions.departments.length, icon: FiBriefcase, accent: '#0f766e', trend: 'Live', helper: ' academic units' },
     { label: 'Total Sections', value: totalSections, icon: FiGrid, accent: '#10b981', trend: 'Live', helper: ' active sections' },
-    { label: 'Classrooms', value: classroomRooms.length, icon: FiLayers, accent: '#06b6d4', trend: 'Live', helper: ' teaching spaces' },
-    { label: 'Laboratories', value: detectedLabRooms.length, icon: FiDatabase, accent: '#ef4444', trend: 'Live', helper: ' practical spaces' },
+    { label: 'Classrooms', value: stats.totalLectureRooms ?? classroomRooms.length, icon: FiLayers, accent: '#06b6d4', trend: 'Live', helper: ' lecture rooms' },
+    { label: 'Laboratories', value: stats.totalLabRooms ?? detectedLabRooms.length, icon: FiDatabase, accent: '#ef4444', trend: 'Live', helper: ' lab rooms' },
     { label: 'Generated Timetables', value: generatedTimetableCount, icon: FiCalendar, accent: '#f59e0b', trend: 'Live', helper: ' available schedules' },
     { label: 'Pending Timetables', value: Math.max(0, totalSections - scheduledSectionIds.size), icon: FiClock, accent: '#ea580c', trend: 'Review', helper: ' remaining sections' },
-    { label: 'Active Users', value: userStats.active, icon: FiUser, accent: '#4f46e5', trend: 'Live', helper: ' enabled accounts' },
+    { label: 'Active Users', value: stats.totalActiveUsers ?? userStats.active, icon: FiUser, accent: '#4f46e5', trend: 'Live', helper: ' enabled accounts' },
   ];
   const recentActivities = [
     { title: 'Timetable generated', detail: generatedTimetableCount ? `${generatedTimetableCount} timetable records available` : 'No timetable records yet', time: 'Just now' },
     { title: 'Teacher added', detail: `${stats.totalTeachers || teachers.length || 0} faculty profiles synced`, time: 'Updated' },
-    { title: 'Dataset uploaded', detail: hasSessionData ? 'Academic data is ready for timetable generation' : 'No timetable data imported yet', time: 'Current' },
+    { title: 'Dataset uploaded', detail: hasSessionData ? `${allSessions.length} sessions scheduled` : 'No timetable data imported yet', time: 'Current' },
     { title: 'Department updated', detail: `${stats.totalDepartments || lookupOptions.departments.length || 0} department records available`, time: 'Current' },
   ];
   const dashboardAlerts = [
-    { label: 'New faculty registered', tone: 'blue', count: Math.max(0, userStats.teachers ? Math.min(4, userStats.teachers) : 0) },
-    { label: 'Pending timetable approval', tone: 'purple', count: Math.max(0, generatedTimetableCount || 0) },
-    { label: 'Room conflict detected', tone: 'red', count: Math.max(0, rooms.length > 8 ? 2 : 0) },
-    { label: 'Upcoming semester', tone: 'amber', count: lookupOptions.semesters.length || 0 },
+    { label: 'Active faculty', tone: 'blue', count: stats.totalTeachers || teachers.length || 0 },
+    { label: 'Generated timetables', tone: 'purple', count: generatedTimetableCount || 0 },
+    { label: 'Room conflicts detected', tone: (stats.roomConflicts || 0) > 0 ? 'red' : 'blue', count: stats.roomConflicts || 0 },
+    { label: 'Active semesters', tone: 'amber', count: lookupOptions.semesters.length || 0 },
   ];
   const quickActions = [
     { title: 'Generate Timetable', description: 'Import data and create schedules.', icon: FiActivity, action: () => handleSidebarClick(isAdmin ? 'upload' : 'timetable') },
@@ -1818,9 +1821,9 @@ const Dashboard = () => {
   ];
   const performanceItems = [
     { label: 'Classroom utilization', value: classroomRooms.length ? Math.round((usedClassroomCount / classroomRooms.length) * 100) : 0, accent: '#2563eb', hasData: hasSessionData && classroomRooms.length > 0 },
-    { label: 'Teacher workload coverage', value: teachers.length ? Math.round((teacherWorkloadData.length / teachers.length) * 100) : 0, accent: '#7c3aed', hasData: hasSessionData && teachers.length > 0 },
+    { label: 'Teacher workload coverage', value: stats.totalTeachers ? Math.min(100, Math.round((new Set(allSessions.map((s) => s.teacher_id).filter(Boolean)).size / stats.totalTeachers) * 100)) : 0, accent: '#7c3aed', hasData: hasSessionData && (stats.totalTeachers || 0) > 0 },
     { label: 'Lab utilization', value: detectedLabRooms.length ? Math.round((usedLabCount / detectedLabRooms.length) * 100) : 0, accent: '#10b981', hasData: hasSessionData && detectedLabRooms.length > 0 },
-    { label: 'Timetable coverage', value: totalSections > 0 ? Math.round((scheduledSectionIds.size / totalSections) * 100) : 0, accent: '#f59e0b', hasData: hasSessionData },
+    { label: 'Timetable coverage', value: totalSections > 0 ? Math.min(100, Math.round((scheduledSectionIds.size / totalSections) * 100)) : 0, accent: '#f59e0b', hasData: hasSessionData },
   ];
   const calendarDays = buildCalendarDays(now);
 
@@ -1869,34 +1872,47 @@ const Dashboard = () => {
   return (
     <div className={`dashboard ${theme}`}>
       <style>{`
+        .slot-cell-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          padding: 5px;
+          width: 100%;
+          box-sizing: border-box;
+        }
         .slot-entry-clean {
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
           text-align: center;
-          gap: 3px;
+          gap: 2px;
           width: 100%;
-          height: 100%;
-          min-height: 76px;
-          padding: 8px 6px;
+          padding: 6px 6px;
           box-sizing: border-box;
+          border-radius: 8px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+        }
+        .slot-entry-clean.lab-entry {
+          background: #f5f3ff;
+          border-color: #ddd6fe;
         }
         .slot-entry-clean .slot-code {
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 700;
           color: #111827;
           line-height: 1.25;
           word-break: break-word;
         }
-        /* NEW: Separate bold code from regular name */
+        /* Separate bold code from regular name with clean spacing */
         .slot-subject-line {
           display: flex;
           flex-wrap: wrap;
           justify-content: center;
-          gap: 0;
-          font-size: 13px;
-          line-height: 1.3;
+          gap: 4px;
+          font-size: 12px;
+          line-height: 1.25;
         }
         .slot-code-bold {
           font-weight: 700;
@@ -1909,20 +1925,20 @@ const Dashboard = () => {
           word-break: break-word;
         }
         .slot-batch {
-          font-size: 9px;
-          font-weight: 600;
-          color: #6b7280;
+          font-size: 10px;
+          font-weight: 700;
+          color: #5b21b6;
           margin-top: 2px;
-          display: block;
+          display: inline-block;
         }
         .slot-room {
-          font-size: 9px;
-          font-weight: 400;
-          color: #9ca3af;
+          font-size: 10px;
+          font-weight: 500;
+          color: #475569;
           display: block;
         }
         .slot-entry-clean .slot-subject {
-          font-size: 12px;
+          font-size: 11.5px;
           font-weight: 500;
           color: #374151;
           line-height: 1.25;
@@ -1931,19 +1947,25 @@ const Dashboard = () => {
         .slot-entry-clean .slot-teacher {
           font-size: 10.5px;
           font-weight: 400;
-          color: #6b7280;
+          color: #64748b;
           line-height: 1.2;
           word-break: break-word;
         }
+        .timetable-table {
+          width: 100%;
+          table-layout: fixed;
+          min-width: 960px;
+        }
+        .timetable-table th,
         .timetable-table td {
           text-align: center;
           vertical-align: middle;
-          min-width: 128px;
-          height: 88px;
-          padding: 0;
+          padding: 4px;
+          height: auto;
         }
         .timetable-table td.break-cell {
           vertical-align: middle;
+          width: 72px;
         }
         .weekly-session-clean {
           display: flex;
@@ -2171,86 +2193,41 @@ const Dashboard = () => {
                     <XAxis type="number" allowDecimals={false} />
                     <YAxis type="category" dataKey="name" width={66} />
                     <Tooltip cursor={{ fill: 'rgba(37, 99, 235, 0.06)' }} />
-                    <Bar dataKey="generated" name="Timetables" fill="#2563eb" radius={[0, 8, 8, 0]} animationDuration={650} />
+                    <Bar dataKey="generated" name="Timetables" fill="#2563eb" radius={[0, 8, 8, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </DashboardPanel>
 
-              <DashboardPanel title="Teacher Workload" subtitle="Scheduled sessions per teacher">
+              <DashboardPanel title="Subject Frequency" subtitle="Sessions allocated by subject">
                 <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={teacherWorkloadData} layout="vertical" margin={{ left: 8 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                    <XAxis type="number" allowDecimals={false} />
-                    <YAxis type="category" dataKey="name" width={92} tick={{ fontSize: 12 }} />
-                    <Tooltip cursor={{ fill: 'rgba(124, 58, 237, 0.06)' }} />
-                    <Bar dataKey="sessions" name="Sessions" fill="#7c3aed" radius={[0, 8, 8, 0]} animationDuration={650} />
+                  <BarChart data={subjectDistributionData} margin={{ bottom: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" angle={-20} textAnchor="end" height={50} tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+                    <Bar dataKey="sessions" name="Sessions" fill="#7c3aed" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </DashboardPanel>
 
-              <DashboardPanel title="Subject Distribution" subtitle="Sessions allocated by subject">
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart>
-                    <Pie data={subjectDistributionData} dataKey="sessions" nameKey="name" innerRadius={54} outerRadius={82} paddingAngle={3} animationDuration={650}>
-                      {subjectDistributionData.map((entry, index) => <Cell key={entry.name} fill={chartPalette[index % chartPalette.length]} />)}
-                    </Pie>
-                    <Tooltip />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </DashboardPanel>
-
-              <DashboardPanel title="Classroom Utilization" subtitle="Daily allocation percentage">
+              <DashboardPanel title="Classroom Utilization" subtitle="Daily lecture room occupancy (%)">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={classroomUtilizationData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="day" /><YAxis unit="%" domain={[0, 100]} />
                     <Tooltip formatter={(value) => `${value}%`} />
-                    <Line type="monotone" dataKey="utilization" name="Utilization" stroke="#06b6d4" strokeWidth={3} dot={{ r: 4 }} animationDuration={650} />
+                    <Line type="monotone" dataKey="utilization" name="Utilization" stroke="#06b6d4" strokeWidth={3} dot={{ r: 4 }} />
                   </LineChart>
-                </ResponsiveContainer>
-              </DashboardPanel>
-
-              <DashboardPanel title="Lab Utilization" subtitle="Laboratory capacity allocation">
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart>
-                    <Pie data={labUtilizationData} dataKey="value" nameKey="name" innerRadius={54} outerRadius={82} paddingAngle={4} animationDuration={650}>
-                      {labUtilizationData.map((entry, index) => <Cell key={entry.name} fill={index === 0 ? '#f59e0b' : '#dbeafe'} />)}
-                    </Pie>
-                    <Tooltip formatter={(value) => `${value}%`} />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </DashboardPanel>
-
-              <DashboardPanel title="Weekly Timetable Generation" subtitle="Scheduled sessions across the academic week">
-                <ResponsiveContainer width="100%" height={220}>
-                  <AreaChart data={weeklyTrendData}>
-                    <defs><linearGradient id="weeklyFill" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#10b981" stopOpacity={0.32} /><stop offset="95%" stopColor="#10b981" stopOpacity={0} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="day" /><YAxis allowDecimals={false} /><Tooltip />
-                    <Area type="monotone" dataKey="sessions" name="Sessions" stroke="#10b981" strokeWidth={3} fill="url(#weeklyFill)" animationDuration={650} />
-                  </AreaChart>
                 </ResponsiveContainer>
               </DashboardPanel>
 
               <DashboardPanel title="Timetable Completion" subtitle="Section scheduling progress">
                 <div className="completion-chart">
                   <ResponsiveContainer width="100%" height={180}>
-                    <PieChart><Pie data={[{ name: 'Complete', value: visibleCompletionRate }, { name: 'Remaining', value: 100 - visibleCompletionRate }]} dataKey="value" innerRadius={56} outerRadius={76} startAngle={90} endAngle={-270} paddingAngle={2}><Cell fill="#10b981" /><Cell fill="#e2e8f0" /></Pie><Tooltip formatter={(value) => `${value}%`} /></PieChart>
+                    <PieChart><Pie data={[{ name: 'Complete', value: visibleCompletionRate }, { name: 'Remaining', value: Math.max(0, 100 - visibleCompletionRate) }]} dataKey="value" innerRadius={56} outerRadius={76} startAngle={90} endAngle={-270} paddingAngle={2}><Cell fill="#10b981" /><Cell fill="#e2e8f0" /></Pie><Tooltip formatter={(value) => `${value}%`} /></PieChart>
                   </ResponsiveContainer>
-                  <strong>{visibleCompletionRate}%</strong><span>{hasSessionData ? 'sections scheduled' : 'sample progress'}</span>
+                  <strong>{visibleCompletionRate}%</strong><span>{hasSessionData ? 'sections scheduled' : 'no schedules yet'}</span>
                 </div>
-              </DashboardPanel>
-
-              <DashboardPanel title="Department Comparison" subtitle="Scheduled versus pending workload" className="wide-panel">
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={departmentChartData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip /><Legend />
-                    <Bar dataKey="scheduled" name="Scheduled" stackId="a" fill="#2563eb" radius={[0, 0, 4, 4]} animationDuration={650} />
-                    <Bar dataKey="pending" name="Pending" stackId="a" fill="#f59e0b" radius={[4, 4, 0, 0]} animationDuration={650} />
-                  </BarChart>
-                </ResponsiveContainer>
               </DashboardPanel>
             </div>
 
@@ -2841,11 +2818,47 @@ const Dashboard = () => {
                     <option key={section.id} value={section.id}>{section.name}</option>
                   ))}
                 </select>
+                <select name="batch" value={filters.batch} onChange={handleFilterChange}>
+                  <option value="">All Batches (Combined)</option>
+                  <option value="B1">Batch B1</option>
+                  <option value="B2">Batch B2</option>
+                  <option value="B3">Batch B3</option>
+                </select>
               </div>
               <div className="row-actions">
                 <button className="btn-secondary" onClick={fetchTimetables} disabled={loading.timetables}>
                   {loading.timetables ? 'Loading...' : 'Load Timetables'}
                 </button>
+                {isAdmin && (
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    disabled={loading.timetables}
+                    onClick={async () => {
+                      const targetSemesterId = filters.sem || lookupOptions.semesters[0]?.id;
+                      if (!targetSemesterId) {
+                        setGlobalError('Select or import a semester first.');
+                        return;
+                      }
+                      setLoading((prev) => ({ ...prev, timetables: true }));
+                      setGlobalError('');
+                      try {
+                        await apiFetch('/api/timetable/generate', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ semester_id: targetSemesterId, num_solutions: 1 }),
+                        });
+                        await Promise.all([refreshTimetables(filters), refreshStats()]);
+                      } catch (err) {
+                        handleApiError(err);
+                      } finally {
+                        setLoading((prev) => ({ ...prev, timetables: false }));
+                      }
+                    }}
+                  >
+                    {loading.timetables ? 'Generating...' : 'Generate Timetable'}
+                  </button>
+                )}
                 <button className="btn-secondary" onClick={handleResetFilters} disabled={loading.timetables}>
                   Reset Filters
                 </button>
@@ -2928,79 +2941,93 @@ const Dashboard = () => {
                                   </tr>
                                 </thead>
                                 <tbody>
-                                  {sectionGrid.grid.map((dayRow, rowIndex) => (
-                                    <tr key={dayRow.day}>
-                                      <th>{dayRow.day}</th>
-                                      {dayRow.cells.map((cellSessions, index) => {
-                                        const column = sectionGrid.timelineColumns[index];
+                                  {sectionGrid.grid.map((dayRow, rowIndex) => {
+                                    let skipUntilIndex = -1;
+                                    return (
+                                      <tr key={dayRow.day}>
+                                        <th>{dayRow.day}</th>
+                                        {dayRow.cells.map((cellSessions, index) => {
+                                          const column = sectionGrid.timelineColumns[index];
 
-                                        // Merge the break columns into a single cell spanning
-                                        // every day row instead of repeating the label per day.
-                                        if (column.type === 'break') {
-                                          if (rowIndex !== 0) {
+                                          // Merge the break columns into a single cell spanning
+                                          // every day row instead of repeating the label per day.
+                                          if (column.type === 'break') {
+                                            if (rowIndex !== 0) {
+                                              return null;
+                                            }
+                                            return (
+                                              <td
+                                                key={`break-${column.key}`}
+                                                className="break-cell"
+                                                rowSpan={sectionGrid.grid.length}
+                                              >
+                                                <span className="break-label">{column.label}</span>
+                                              </td>
+                                            );
+                                          }
+
+                                          if (index <= skipUntilIndex) {
                                             return null;
                                           }
+
+                                          const colSpan = cellSessions.length > 0
+                                            ? Math.max(
+                                              1,
+                                              ...cellSessions.map((session) => (
+                                                (session.is_lab || session.duration_slots >= 2)
+                                                  ? Math.max(2, Number(session.duration_slots || 2))
+                                                  : Number(session.duration_slots || 1)
+                                              )),
+                                            )
+                                            : 1;
+
+                                          if (colSpan > 1) {
+                                            skipUntilIndex = index + colSpan - 1;
+                                          }
+
                                           return (
                                             <td
-                                              key={`break-${column.key}`}
-                                              className="break-cell"
-                                              rowSpan={sectionGrid.grid.length}
+                                              key={`${dayRow.day}-${column.key}`}
+                                              colSpan={colSpan}
                                             >
-                                              <span className="break-label">{column.label}</span>
+                                              {cellSessions.length === 0 ? (
+                                                <span className="slot-empty">-</span>
+                                              ) : (
+                                                <div className="slot-cell-stack">
+                                                  {cellSessions.map((session) => {
+                                                    const subjectCode = session.subject_code || '';
+                                                    const subjectName = session.subject || '';
+                                                    const lecturerName = [session.teacher, session.secondary_teacher]
+                                                      .filter(Boolean)
+                                                      .join(' / ') || 'Faculty TBD';
+                                                    const isLab = Boolean(session.is_lab || session.duration_slots >= 2);
+                                                    return (
+                                                      <div
+                                                        key={session.id}
+                                                        className={`slot-entry-clean ${isLab ? 'lab-entry' : ''}`}
+                                                      >
+                                                        <div className="slot-subject-line">
+                                                          <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
+                                                          {subjectName && <span className="slot-name-regular">{subjectName}</span>}
+                                                        </div>
+                                                        <span className="slot-teacher">{lecturerName}</span>
+                                                        {!isLab && session.room ? (
+                                                          <span className="slot-room">Room: {session.room}</span>
+                                                        ) : null}
+                                                        {isLab && session.batch ? (
+                                                          <span className="slot-batch">{session.batch}</span>
+                                                        ) : null}
+                                                      </div>
+                                                    );
+                                                  })}
+                                                </div>
+                                              )}
                                             </td>
                                           );
-                                        }
-
-                                        const previousSessions = dayRow.cells[index - 1] || [];
-                                        const previousHasLabSpan = previousSessions.some((session) => session.duration_slots >= 2);
-                                        if (previousHasLabSpan && previousSessions[0]) {
-                                          const labSession = previousSessions[0];
-                                          const labDuration = labSession.duration_slots || 1;
-                                          const currentSlotIndex = sectionGrid.timelineColumns.findIndex(col => col.slot === column.slot);
-                                          const labStartIndex = sectionGrid.timelineColumns.findIndex(col => col.slot === (labSession.time_slot || labSession.time_slot_display || ''));
-                                          if (currentSlotIndex > labStartIndex && currentSlotIndex < labStartIndex + labDuration) {
-                                            return null;
-                                          }
-                                        }
-
-                                        const hasLabSpan = cellSessions.some((session) => session.duration_slots >= 2);
-                                        const colSpan = hasLabSpan && cellSessions[0] ? cellSessions[0].duration_slots : 1;
-
-                                        return (
-                                          <td
-                                            key={`${dayRow.day}-${column.key}`}
-                                            colSpan={colSpan}
-                                          >
-                                            {cellSessions.length === 0 ? (
-                                              <span className="slot-empty">-</span>
-                                            ) : (
-                                              cellSessions.map((session) => {
-                                                const subjectCode = session.subject_code || '';
-                                                const subjectName = session.subject || '';
-                                                const lecturerName = [session.teacher, session.secondary_teacher]
-                                                  .filter(Boolean)
-                                                  .join(' / ') || 'Faculty TBD';
-                                                return (
-                                                  <div
-                                                    key={session.id}
-                                                    className={`slot-entry-clean ${session.is_lab ? 'lab-entry' : ''}`}
-                                                  >
-                                                    {/* Subject code (BOLD) - Name (REGULAR) */}
-                                                    <div className="slot-subject-line">
-                                                      <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
-                                                      {subjectName && <span className="slot-name-regular"> {subjectName}</span>}
-                                                    </div>
-                                                    <span className="slot-teacher">{lecturerName}</span>
-                                                    {session.is_lab && <span className="slot-batch">{session.batch || ''}</span>}
-                                                  </div>
-                                                );
-                                              })
-                                            )}
-                                          </td>
-                                        );
-                                      })}
-                                    </tr>
-                                  ))}
+                                        })}
+                                      </tr>
+                                    );
+                                  })}
                                 </tbody>
                               </table>
                             </div>
@@ -3243,22 +3270,71 @@ const Dashboard = () => {
               </div>
             ) : null}
 
-            <div className="weekly-schedule">
+            <div className="panel" style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'subject', label: 'Subject-Wise Lab Timetable' },
+                    { id: 'batch', label: 'Batch-wise' },
+                    { id: 'faculty', label: 'Faculty-wise' },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={labViewMode === mode.id ? 'btn-primary btn-small' : 'btn-secondary btn-small'}
+                      onClick={() => {
+                        setLabViewMode(mode.id);
+                        if (mode.id === 'subject') {
+                          const reset = { ...labFilters, batch: '', teacher: '', room: '' };
+                          setLabFilters(reset);
+                          refreshLabTimetable(reset);
+                        }
+                      }}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                {labViewMode === 'batch' ? (
+                  <select
+                    value={labFilters.batch}
+                    onChange={(e) => {
+                      const next = { ...labFilters, batch: e.target.value, teacher: '', room: '' };
+                      setLabFilters(next);
+                      refreshLabTimetable(next);
+                    }}
+                  >
+                    <option value="">All Batches (Select B1/B2/B3)</option>
+                    {labBatches.map((b) => <option key={b} value={b}>Batch {b}</option>)}
+                  </select>
+                ) : null}
+
+                {labViewMode === 'faculty' ? (
+                  <select
+                    value={labFilters.teacher}
+                    onChange={(e) => {
+                      const next = { ...labFilters, teacher: e.target.value, batch: '', room: '' };
+                      setLabFilters(next);
+                      refreshLabTimetable(next);
+                    }}
+                  >
+                    <option value="">All Faculty</option>
+                    {teachers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+                  </select>
+                ) : null}
+              </div>
+
               {loading.labs ? (
                 <div className="empty-state">Loading lab timetable...</div>
-              ) : filteredLabSessions.length === 0 ? (
+              ) : labSubjectGroups.length === 0 ? (
                 <div className="empty-state">No lab sessions match the current filters.</div>
               ) : (
-                <>
-                {labSubjectGroups.map((group) => (
-                  <section key={group.id} className="lab-subject-section">
-                    <div className="lab-subject-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <span className="type-badge type-lab">{group.code || 'Lab'}</span>
-                        <h3>{group.title}</h3>
-                        <span className="muted-text">{group.sessions.length} sessions</span>
-                      </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
+                <div className="timetable-grid-stack" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  {labSubjectGroups.map((group) => (
+                    <div key={group.id} className="timetable-sheet">
+                      <div className="timetable-sheet-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                        <h4>{group.code ? `${group.code} – ${group.title}` : group.title}</h4>
                         <DownloadTimetable
                           onExcel={() => exportLabGroup(group, 'excel')}
                           onPdf={() => exportLabGroup(group, 'pdf')}
@@ -3266,43 +3342,41 @@ const Dashboard = () => {
                           loading={{ excel: loading.exportExcel, pdf: loading.exportPdf }}
                         />
                       </div>
+                      <div className="timetable-table-wrap">
+                        <table className="timetable-table">
+                          <thead>
+                            <tr>
+                              <th>Batch</th>
+                              <th>Day</th>
+                              <th>Time</th>
+                              <th>Faculty</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.sessions.map((session) => {
+                              const batchText = session.batch
+                                ? `${session.batch}${session.section ? ` (${session.section})` : ''}`
+                                : (session.section || '-');
+                              const timeText = String(
+                                session.time_slot_display
+                                  || (session.start_time && session.end_time ? `${session.start_time}–${session.end_time}` : '-')
+                              ).replace(/\s*-\s*/g, '–');
+                              const facultyText = [session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD';
+                              return (
+                                <tr key={session.id}>
+                                  <td>{batchText}</td>
+                                  <td>{session.day_of_week || '-'}</td>
+                                  <td>{timeText}</td>
+                                  <td>{facultyText}</td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                    <div className="lab-card-grid">
-                      {group.sessions.map((session) => (
-                        <article key={session.id} className="lab-session-card">
-                          <div className="lab-session-top">
-                            <span className="batch-chip">Batch {session.batch || 'TBD'}</span>
-                            <strong>{session.day_of_week} · {session.time_slot_display || 'Time TBD'}</strong>
-                          </div>
-                          <p>{session.section ? `Section ${session.section}` : 'Section TBD'}</p>
-                          <p>Room: {session.room || 'Lab TBD'}</p>
-                          <div className="teacher-list">
-                            <span>Teachers</span>
-                            <strong>{session.teacher || 'Teacher TBD'}</strong>
-                            <strong>{session.secondary_teacher || 'Second teacher TBD'}</strong>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                    <div className="weekly-schedule compact-week">
-                      {Object.entries(groupSessionsByDay(group.sessions)).map(([day, sessions]) => (
-                        <div key={day} className="day-schedule-card">
-                          <h4>{day}</h4>
-                          {sessions.map((session) => (
-                            <div key={`${session.id}-row`} className="schedule-row lab-row">
-                              <span className="schedule-time">{session.time_slot_display || 'Time TBD'}</span>
-                              <div>
-                                <strong>Batch {session.batch || 'TBD'} · {session.section || 'Section TBD'}</strong>
-                                <p>{session.teacher || 'Teacher TBD'}{session.secondary_teacher ? ` / ${session.secondary_teacher}` : ''} · Room {session.room || 'TBD'}</p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ))}
-                </>
+                  ))}
+                </div>
               )}
             </div>
           </section>
@@ -3544,48 +3618,80 @@ const Dashboard = () => {
                 <button type="button" className="btn-secondary btn-small" onClick={() => setTimetableZoom((value) => Math.min(1.4, Number((value + 0.1).toFixed(1))))}>+</button>
               </div>
             </div>
-            <div className="weekly-grid-wrap" style={{ '--timetable-zoom': timetableZoom }}>
-              <div className="weekly-grid">
-                <div className="weekly-grid-corner">Time</div>
-                {timetableDayOrder.map((day) => (
-                  <div key={day} className="weekly-grid-header">{day}</div>
-                ))}
-                {fixedTimelineColumns.filter((column) => column.type === 'slot').map((slot) => (
-                  <React.Fragment key={slot.key}>
-                    <div className="weekly-grid-time">{slot.label}</div>
-                    {timetableDayOrder.map((day) => {
-                      const session = (teacherTimetable.sessions || []).find((item) => (
-                        item.day_of_week === day && item.start_time === slot.startTime
-                      ));
-                      const subjectCode = session ? (session.subject_code || '') : '';
-                      const subjectName = session ? (session.subject || '') : '';
-                      const lecturerName = session
-                        ? ([session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD')
-                        : '';
-                      const roomInfo = session ? (session.room || '') : '';
+            <div className="timetable-table-wrap" style={{ '--timetable-zoom': timetableZoom }}>
+              <table className="timetable-table">
+                <thead>
+                  <tr>
+                    <th>Day / Time</th>
+                    {fixedTimelineColumns.map((col) => (
+                      <th key={col.key} className={col.type === 'break' ? 'break-header' : ''}>
+                        {col.type === 'break' ? `${col.label}\n${col.startTime} - ${col.endTime}` : col.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {timetableDayOrder.map((day, dayIndex) => {
+                    let skipUntil = -1;
+                    return (
+                      <tr key={day}>
+                        <th>{day}</th>
+                        {fixedTimelineColumns.map((col, colIndex) => {
+                          if (col.type === 'break') {
+                            if (dayIndex !== 0) return null;
+                            return (
+                              <td key={`teacher-break-${col.key}`} className="break-cell" rowSpan={timetableDayOrder.length}>
+                                <span className="break-label">{col.label}</span>
+                              </td>
+                            );
+                          }
+                          if (colIndex <= skipUntil) return null;
 
-                      return (
-                        <div key={`${day}-${slot.key}`} className="weekly-grid-cell">
-                          {session ? (
-                            <div className={`weekly-session-clean ${session.is_lab ? 'lab' : 'theory'}`}>
-                              {/* Subject code (BOLD) - Name (REGULAR) */}
-                              <div className="slot-subject-line">
-                                <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
-                                {subjectName && <span className="slot-name-regular"> – {subjectName}</span>}
-                              </div>
-                              <span className="slot-teacher">{lecturerName}</span>
-                              {session.is_lab && <span className="slot-batch">{session.batch || ''}</span>}
-                              {roomInfo && <span className="slot-room">{roomInfo}</span>}
-                            </div>
-                          ) : (
-                            <span className="slot-empty">Free</span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </React.Fragment>
-                ))}
-              </div>
+                          const matched = (teacherTimetable.sessions || []).filter((item) => (
+                            item.day_of_week === day && item.start_time === col.startTime
+                          ));
+                          const span = matched.length > 0
+                            ? Math.max(1, ...matched.map((item) => (
+                              (item.is_lab || item.duration_slots >= 2) ? Math.max(2, Number(item.duration_slots || 2)) : Number(item.duration_slots || 1)
+                            )))
+                            : 1;
+                          if (span > 1) {
+                            skipUntil = colIndex + span - 1;
+                          }
+
+                          return (
+                            <td key={`${day}-${col.key}`} colSpan={span}>
+                              {matched.length === 0 ? (
+                                <span className="slot-empty">Free</span>
+                              ) : (
+                                <div className="slot-cell-stack">
+                                  {matched.map((session) => {
+                                    const subjectCode = session.subject_code || '';
+                                    const subjectName = session.subject || '';
+                                    const lecturerName = [session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD';
+                                    const isLab = Boolean(session.is_lab || session.duration_slots >= 2);
+                                    return (
+                                      <div key={session.id} className={`weekly-session-clean ${isLab ? 'lab' : 'theory'}`}>
+                                        <div className="slot-subject-line">
+                                          <span className="slot-code-bold">{subjectCode || 'Subject TBD'}</span>
+                                          {subjectName && <span className="slot-name-regular"> – {subjectName}</span>}
+                                        </div>
+                                        <span className="slot-teacher">{lecturerName}</span>
+                                        {isLab && session.batch ? <span className="slot-batch">{session.batch}</span> : null}
+                                        {!isLab && session.room ? <span className="slot-room">Room: {session.room}</span> : null}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         )}

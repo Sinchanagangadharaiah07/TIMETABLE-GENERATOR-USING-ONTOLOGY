@@ -2,6 +2,9 @@ import ExcelJS from 'exceljs';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_INDEX = DAY_ORDER.reduce((acc, d, i) => ({ ...acc, [d]: i }), {});
+
 const sanitizeFilenameSegment = (value) => String(value || 'All')
   .replace(/[^a-zA-Z0-9_-]/g, '_')
   .replace(/_+/g, '_')
@@ -23,12 +26,205 @@ const safeSheetName = (value, fallback) => {
   return cleaned || fallback || 'Sheet';
 };
 
+const isLabSession = (session) => Boolean(
+  session && (session.is_lab || (session.duration_slots || 1) >= 2 || String(session.room_type || '').toLowerCase() === 'lab')
+);
+
+const getSessionSpan = (cellSessions) => {
+  if (!cellSessions || cellSessions.length === 0) return 1;
+  return Math.max(
+    1,
+    ...cellSessions.map((s) => (
+      isLabSession(s) ? Math.max(2, Number(s.duration_slots || 2)) : Number(s.duration_slots || 1)
+    )),
+  );
+};
+
+const formatFacultyNames = (session) => [session.teacher, session.secondary_teacher]
+  .map((n) => String(n || '').trim())
+  .filter(Boolean)
+  .join(' / ') || 'Faculty TBD';
+
+const formatTimeRange = (session) => {
+  const raw = session.time_slot_display || (
+    session.start_time && session.end_time ? `${session.start_time}–${session.end_time}` : session.time_slot || ''
+  );
+  return String(raw).replace(/\s*-\s*/g, '–');
+};
+
+const formatSectionTheoryRooms = (section) => {
+  if (section.theoryRoomLabel) return section.theoryRoomLabel;
+  const rooms = new Set();
+  (section.grid || []).forEach((dayRow) => {
+    (dayRow.cells || []).forEach((cellSessions) => {
+      (cellSessions || []).forEach((s) => {
+        if (!isLabSession(s) && s.room) {
+          rooms.add(s.room);
+        }
+      });
+    });
+  });
+  return Array.from(rooms).join(', ');
+};
+
+const collectAllSessionsFromSections = (sections) => {
+  const seen = new Set();
+  const all = [];
+  (sections || []).forEach((section) => {
+    (section.grid || []).forEach((dayRow) => {
+      (dayRow.cells || []).forEach((cellSessions) => {
+        (cellSessions || []).forEach((session) => {
+          const dedupKey = session.id || [
+            section.semesterName,
+            section.sectionName,
+            session.day_of_week || dayRow.day,
+            session.start_time,
+            session.end_time,
+            session.subject_code,
+            session.batch,
+            session.teacher,
+          ].join('::');
+          if (!seen.has(dedupKey)) {
+            seen.add(dedupKey);
+            all.push({
+              ...session,
+              _sectionName: session.section || section.sectionName || '',
+              _semesterName: session.semester || section.semesterName || '',
+            });
+          }
+        });
+      });
+    });
+  });
+  return all;
+};
+
+const groupLabsBySubject = (sessions) => {
+  const labs = sessions.filter(isLabSession);
+  const bySubject = new Map();
+  labs.forEach((session) => {
+    const code = String(session.subject_code || '').trim();
+    const name = String(session.subject || session.subject_name || '').trim();
+    const key = code || name || session.subject_id || 'Lab';
+    if (!bySubject.has(key)) {
+      bySubject.set(key, {
+        key,
+        code,
+        name: name || code || 'Laboratory',
+        heading: code && name ? `${code} – ${name}` : (code || name || 'Laboratory'),
+        rows: [],
+      });
+    }
+    bySubject.get(key).rows.push(session);
+  });
+
+  const groups = Array.from(bySubject.values()).sort((a, b) => a.heading.localeCompare(b.heading));
+  groups.forEach((group) => {
+    group.rows.sort((a, b) => {
+      const dayDiff = (DAY_INDEX[a.day_of_week] ?? 99) - (DAY_INDEX[b.day_of_week] ?? 99);
+      if (dayDiff !== 0) return dayDiff;
+      const timeDiff = String(a.start_time || '').localeCompare(String(b.start_time || ''));
+      if (timeDiff !== 0) return timeDiff;
+      const secDiff = String(a._sectionName || '').localeCompare(String(b._sectionName || ''));
+      if (secDiff !== 0) return secDiff;
+      return String(a.batch || '').localeCompare(String(b.batch || ''));
+    });
+  });
+  return groups;
+};
+
+const toMinutes = (hhmm) => {
+  const [h, m] = String(hhmm || '').split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+};
+
+const sessionsOverlap = (a, b) => {
+  if (!a.day_of_week || a.day_of_week !== b.day_of_week) return false;
+  const aStart = toMinutes(a.start_time);
+  const aEnd = toMinutes(a.end_time);
+  const bStart = toMinutes(b.start_time);
+  const bEnd = toMinutes(b.end_time);
+  if (aStart == null || aEnd == null || bStart == null || bEnd == null) return false;
+  return aStart < bEnd && bStart < aEnd;
+};
+
+const validateSectionAllocations = (sessions) => {
+  const issues = [];
+  const labelOf = (s) => `${s._semesterName ? `${s._semesterName} ` : ''}Sec ${s._sectionName || '?'}`.trim();
+
+  // 1. Batch / Section clashes
+  for (let i = 0; i < sessions.length; i += 1) {
+    for (let j = i + 1; j < sessions.length; j += 1) {
+      const a = sessions[i];
+      const b = sessions[j];
+      if (!sessionsOverlap(a, b)) continue;
+
+      if (a._semesterName === b._semesterName && a._sectionName === b._sectionName) {
+        const aBatch = String(a.batch || '').trim().toUpperCase();
+        const bBatch = String(b.batch || '').trim().toUpperCase();
+        const separateBatches = isLabSession(a) && isLabSession(b) && aBatch && bBatch && aBatch !== bBatch;
+        if (!separateBatches) {
+          issues.push({
+            type: 'Batch / Section Conflict',
+            detail: `${labelOf(a)} on ${a.day_of_week} ${formatTimeRange(a)}: ${a.subject_code} (${aBatch || 'Theory'}) overlaps ${b.subject_code} (${bBatch || 'Theory'})`,
+          });
+        }
+      }
+
+      // 2. Faculty clashes (including co-teachers)
+      const aFac = [a.teacher, a.secondary_teacher].filter(Boolean);
+      const bFac = [b.teacher, b.secondary_teacher].filter(Boolean);
+      const sharedFac = aFac.filter((f) => bFac.includes(f));
+      sharedFac.forEach((fac) => {
+        issues.push({
+          type: 'Faculty Conflict',
+          detail: `${fac} double-booked on ${a.day_of_week} ${formatTimeRange(a)}: ${labelOf(a)} ${a.subject_code}${a.batch ? ` (${a.batch})` : ''} vs ${labelOf(b)} ${b.subject_code}${b.batch ? ` (${b.batch})` : ''}`,
+        });
+      });
+
+      // 3. Theory classroom clashes
+      if (!isLabSession(a) && !isLabSession(b) && a.room && b.room && a.room === b.room) {
+        issues.push({
+          type: 'Theory Classroom Overlap',
+          detail: `Classroom ${a.room} double-booked on ${a.day_of_week} ${formatTimeRange(a)}: ${labelOf(a)} ${a.subject_code} vs ${labelOf(b)} ${b.subject_code}`,
+        });
+      }
+    }
+  }
+
+  // 4. Lab duration / batch checks
+  sessions.filter(isLabSession).forEach((s) => {
+    const startM = toMinutes(s.start_time);
+    const endM = toMinutes(s.end_time);
+    if (startM != null && endM != null && endM - startM < 110) {
+      issues.push({
+        type: 'Lab Duration Issue',
+        detail: `${labelOf(s)} ${s.subject_code} (${s.batch || 'No batch'}) on ${s.day_of_week} is less than 2 hours (${formatTimeRange(s)})`,
+      });
+    }
+    if (!String(s.batch || '').trim()) {
+      issues.push({
+        type: 'Missing Lab Batch',
+        detail: `${labelOf(s)} ${s.subject_code} on ${s.day_of_week} ${formatTimeRange(s)} has no batch assigned`,
+      });
+    }
+  });
+
+  return issues;
+};
+
 const buildSheetHeaderRows = (sheet, section, metadata) => {
   const institutionName = metadata.institutionName || 'Institution';
   const generatedOn = metadata.generatedOn || formatDateLabel(new Date());
+  const theoryRooms = formatSectionTheoryRooms(section);
   const titleRow = [`${institutionName} Timetable`];
   const subtitleRow = [`Department: ${section.departmentName}`];
-  const detailsRow = [`Semester: ${section.semesterName} | Section: ${section.sectionName} | Generated: ${generatedOn}`];
+  const detailsRow = [
+    `Semester: ${section.semesterName} | Section: ${section.sectionName}`
+    + (theoryRooms ? ` | Theory Classroom: ${theoryRooms}` : '')
+    + ` | Generated: ${generatedOn}`,
+  ];
 
   sheet.addRow(titleRow);
   sheet.mergeCells(1, 1, 1, section.timelineColumns.length + 1);
@@ -82,7 +278,7 @@ const createExcelWorksheet = (workbook, section, metadata) => {
 
   const columns = [
     { width: 18 },
-    ...section.timelineColumns.map(() => ({ width: 20 })),
+    ...section.timelineColumns.map(() => ({ width: 22 })),
   ];
   sheet.columns = columns;
   sheet.properties.defaultRowHeight = 26;
@@ -140,20 +336,18 @@ const createExcelWorksheet = (workbook, section, metadata) => {
 
       const sessionText = cellSessions.map((session) => {
         const lines = [];
-        // Add subject code and name
         if (session.subject_code && session.subject) {
-          lines.push(`${session.subject_code} ${session.subject}`);
+          lines.push(`${session.subject_code} - ${session.subject}`);
         } else {
           lines.push(session.subject_code || session.subject || 'Subject');
         }
-        if (session.time_slot_display || session.time_slot) {
-          lines.push(session.time_slot_display || session.time_slot);
+        lines.push(formatTimeRange(session));
+        lines.push(formatFacultyNames(session));
+        if (!isLabSession(session) && session.room) {
+          lines.push(`Room: ${session.room}`);
         }
-        if (session.teacher) {
-          lines.push(session.teacher);
-        }
-        if (session.secondary_teacher) {
-          lines.push(`Co-teacher: ${session.secondary_teacher}`);
+        if (isLabSession(session) && session.batch) {
+          lines.push(`Batch: ${session.batch}`);
         }
         return lines.join('\n');
       }).join('\n\n');
@@ -167,16 +361,15 @@ const createExcelWorksheet = (workbook, section, metadata) => {
         right: { style: 'thin' },
       };
 
-      const sessionSpan = cellSessions[0]?.duration_slots || 1;
+      const sessionSpan = getSessionSpan(cellSessions);
       if (sessionSpan > 1) {
-        const mergeEnd = columnIndex + sessionSpan + 1;
+        const mergeEnd = Math.min(section.timelineColumns.length + 1, columnIndex + sessionSpan + 1);
         sheet.mergeCells(rowIndex, columnIndex + 2, rowIndex, mergeEnd);
         skipUntilIndex = columnIndex + sessionSpan - 1;
       }
     });
   });
 
-  // Auto-size columns by measuring text lengths
   try {
     const colCount = sheet.columnCount || sheet.columns.length;
     for (let ci = 1; ci <= colCount; ci += 1) {
@@ -184,15 +377,80 @@ const createExcelWorksheet = (workbook, section, metadata) => {
       sheet.eachRow((row) => {
         const cell = row.getCell(ci);
         if (cell && cell.value) {
-          const text = (typeof cell.value === 'string') ? cell.value : (cell.value.richText ? cell.value.richText.map(t => t.text).join('') : String(cell.value));
+          const text = (typeof cell.value === 'string') ? cell.value : (cell.value.richText ? cell.value.richText.map((t) => t.text).join('') : String(cell.value));
           maxLen = Math.max(maxLen, (text || '').toString().length);
         }
       });
-      const width = Math.min(50, Math.max(12, Math.ceil(maxLen * 1.2)));
+      const width = Math.min(48, Math.max(14, Math.ceil(maxLen * 0.85)));
       try { sheet.getColumn(ci).width = width; } catch (e) { /* ignore */ }
     }
   } catch (e) {
     // ignore autosize errors
+  }
+};
+
+const createSubjectWiseLabExcelSheet = (workbook, labGroups) => {
+  if (!labGroups.length) return;
+  const sheet = workbook.addWorksheet('Subject-Wise Labs');
+  sheet.columns = [
+    { width: 22 },
+    { width: 16 },
+    { width: 18 },
+    { width: 42 },
+  ];
+
+  sheet.addRow(['Subject-Wise Laboratory & Practical Timetable']);
+  sheet.mergeCells(1, 1, 1, 4);
+  sheet.getCell(1, 1).font = { bold: true, size: 14 };
+  sheet.addRow([]);
+
+  labGroups.forEach((group) => {
+    const hRow = sheet.addRow([group.heading]);
+    sheet.mergeCells(hRow.number, 1, hRow.number, 4);
+    hRow.getCell(1).font = { bold: true, size: 12, color: { argb: 'FF1E3A8A' } };
+
+    const head = sheet.addRow(['Batch', 'Day', 'Time', 'Faculty']);
+    head.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } };
+      cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+
+    group.rows.forEach((s) => {
+      const batchLabel = s.batch
+        ? `${s.batch}${s._sectionName ? ` (${s._sectionName})` : ''}`
+        : (s._sectionName || '-');
+      const r = sheet.addRow([
+        batchLabel,
+        s.day_of_week || '-',
+        formatTimeRange(s),
+        formatFacultyNames(s),
+      ]);
+      r.eachCell((cell) => {
+        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+    });
+
+    sheet.addRow([]);
+  });
+};
+
+const createValidationExcelSheet = (workbook, issues) => {
+  const sheet = workbook.addWorksheet('Allocation Validation');
+  sheet.columns = [{ width: 28 }, { width: 85 }];
+  sheet.addRow(['Allocation Validation Report']);
+  sheet.mergeCells(1, 1, 1, 2);
+  sheet.getCell(1, 1).font = { bold: true, size: 14 };
+  sheet.addRow([]);
+  const head = sheet.addRow(['Issue Type', 'Details']);
+  head.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  });
+  if (issues.length === 0) {
+    sheet.addRow(['Valid', 'No scheduling conflicts, overlapping rooms, or missing batch allocations detected.']);
+  } else {
+    issues.forEach((issue) => sheet.addRow([issue.type, issue.detail]));
   }
 };
 
@@ -201,34 +459,32 @@ const createPdfDocument = (sections, metadata) => {
   const title = `${metadata.institutionName || 'Institution'} Timetable`;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
 
-  // Filter out empty sections (FIX: Don't create blank pages)
-  const validSections = sections.filter(section => {
-    // Check if section has any content
+  const validSections = sections.filter((section) => {
     if (!section.grid || section.grid.length === 0) return false;
-    
-    // Check if any day has any sessions
-    return section.grid.some(dayRow => 
-      dayRow.cells && dayRow.cells.some(cellSessions => cellSessions && cellSessions.length > 0)
-    );
+    return section.grid.some((dayRow) => (
+      dayRow.cells && dayRow.cells.some((cellSessions) => cellSessions && cellSessions.length > 0)
+    ));
   });
 
   if (validSections.length === 0) {
-    // If all sections are empty, just return empty PDF
     return doc;
   }
 
   const pages = validSections.map((section) => {
-    const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} ${section.sectionName}`;
-    const subtitle = `Generated: ${dateLabel}`;
+    const theoryRooms = formatSectionTheoryRooms(section);
+    const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} Section ${section.sectionName}`;
+    const subtitle = theoryRooms
+      ? `Theory Classroom: ${theoryRooms} | Generated: ${dateLabel}`
+      : `Generated: ${dateLabel}`;
     const body = [];
     const columnHeadings = ['Day / Time', ...section.timelineColumns.map((column) => (
       column.type === 'break'
-        ? `${column.label} (${column.startTime} - ${column.endTime})`
+        ? `${column.label}\n(${column.startTime}-${column.endTime})`
         : column.label
     ))];
 
     section.grid.forEach((dayRow) => {
-      const row = [{ content: dayRow.day, styles: { halign: 'left', valign: 'top' } }];
+      const row = [{ content: dayRow.day, styles: { halign: 'left', valign: 'middle', fontStyle: 'bold' } }];
       let skipUntilIndex = -1;
 
       dayRow.cells.forEach((cellSessions, columnIndex) => {
@@ -239,48 +495,54 @@ const createPdfDocument = (sections, metadata) => {
         const columnDefinition = section.timelineColumns[columnIndex];
         if (columnDefinition.type === 'break') {
           row.push({
-            content: `${columnDefinition.label}\n${columnDefinition.startTime} - ${columnDefinition.endTime}`,
-            styles: { halign: 'center', valign: 'middle', fontStyle: 'italic' },
+            content: columnDefinition.label,
+            styles: {
+              halign: 'center',
+              valign: 'middle',
+              fontStyle: 'italic',
+              fontSize: 6.5,
+              fillColor: [241, 245, 249],
+              textColor: [71, 85, 105],
+            },
           });
           return;
         }
 
         if (!cellSessions || cellSessions.length === 0) {
-          row.push({ content: '-', styles: { halign: 'center', valign: 'middle', textColor: 120 } });
+          row.push({ content: '-', styles: { halign: 'center', valign: 'middle', textColor: 130 } });
           return;
         }
 
         const text = cellSessions.map((session) => {
           const lines = [];
-          // NEW: Format as "CODE - Name" with code bold, name regular
-          if (session.subject_code && session.subject) {
-            lines.push(`${session.subject_code} - ${session.subject}`);
+          const codeName = session.subject_code && session.subject
+            ? `${session.subject_code} – ${session.subject}`
+            : (session.subject_code || session.subject || 'Subject');
+          if (isLabSession(session)) {
+            lines.push(`${session.batch ? `[${session.batch}] ` : ''}${codeName}`);
+            lines.push(`${formatTimeRange(session)} | ${formatFacultyNames(session)}`);
           } else {
-            lines.push(session.subject_code || session.subject || 'Subject');
-          }
-          if (session.time_slot_display || session.time_slot) {
-            lines.push(session.time_slot_display || session.time_slot);
-          }
-          if (session.teacher) {
-            lines.push(session.teacher);
-          }
-          if (session.room) {
-            lines.push(session.room);
-          }
-          if (session.secondary_teacher) {
-            lines.push(`Co-teacher: ${session.secondary_teacher}`);
-          }
-          if (session.is_lab && session.batch) {
-            lines.push(`Batch: ${session.batch}`);
+            lines.push(codeName);
+            lines.push(formatTimeRange(session));
+            lines.push(formatFacultyNames(session));
+            if (session.room) {
+              lines.push(`Room: ${session.room}`);
+            }
           }
           return lines.join('\n');
-        }).join('\n\n');
+        }).join('\n');
 
-        const span = cellSessions[0]?.duration_slots || 1;
+        const span = getSessionSpan(cellSessions);
+        const hasLab = cellSessions.some(isLabSession);
         row.push({
           content: text,
           colSpan: span,
-          styles: { halign: 'left', valign: 'top', fontSize: 9 },
+          styles: {
+            halign: 'left',
+            valign: 'top',
+            fontSize: hasLab ? 6.5 : 7.0,
+            fillColor: hasLab ? [239, 246, 255] : [255, 255, 255],
+          },
         });
 
         if (span > 1) {
@@ -299,50 +561,164 @@ const createPdfDocument = (sections, metadata) => {
     };
   });
 
-  // Add pages to PDF - separate page for each section
+  // 1. Main Timetable pages (one section per page, merged 2-hour lab cells, theory rooms only)
   pages.forEach((page, pageIndex) => {
     if (pageIndex > 0) {
       doc.addPage();
     }
 
     autoTable(doc, {
-      startY: 70,
+      startY: 66,
       head: page.head,
       body: page.body,
       theme: 'grid',
       styles: {
-        fontSize: 9,
-        cellPadding: 6,
+        fontSize: 7.0,
+        cellPadding: 3,
         overflow: 'linebreak',
         valign: 'top',
+        lineColor: [203, 213, 225],
+        lineWidth: 0.5,
       },
       headStyles: {
         fillColor: [37, 99, 235],
         textColor: 255,
         halign: 'center',
+        valign: 'middle',
+        fontSize: 7.5,
       },
       columnStyles: {
-        0: { cellWidth: 80 },
+        0: { cellWidth: 56 },
+        3: { cellWidth: 42 },
+        6: { cellWidth: 42 },
       },
-      margin: { left: 40, right: 40, top: 80, bottom: 60 },
+      margin: { left: 24, right: 24, top: 66, bottom: 34 },
       pageBreak: 'auto',
-      didDrawPage: (data) => {
-        // Header
-        doc.setFontSize(14);
-        doc.text(page.title, 40, 40);
-        doc.setFontSize(10);
-        doc.text(page.subtitle, 40, 58);
-
-        // Footer
-        const pageInfo = doc.internal.getCurrentPageInfo();
-        const pageCount = doc.internal.getNumberOfPages();
+      didDrawPage: () => {
+        doc.setFontSize(13);
+        doc.setTextColor(15, 23, 42);
+        doc.text(page.title, 28, 36);
         doc.setFontSize(9);
-        const footerY = doc.internal.pageSize.getHeight() - 30;
-        doc.text(`Generated: ${dateLabel}`, 40, footerY);
-        doc.text(`Page ${pageInfo.pageNumber} / ${pageCount}`, doc.internal.pageSize.getWidth() - 100, footerY);
+        doc.setTextColor(71, 85, 105);
+        doc.text(page.subtitle, 28, 54);
       },
     });
   });
+
+  // 2. Subject-Wise Lab Timetable (separate table per lab/practical/mini-project subject)
+  const allSessions = collectAllSessionsFromSections(validSections);
+  const labGroups = groupLabsBySubject(allSessions);
+  const multiSection = validSections.length > 1;
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  if (labGroups.length > 0) {
+    doc.addPage();
+    doc.setFontSize(14);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Subject-Wise Laboratory & Practical Timetable', 28, 38);
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Sorted by Day & Time | Lab Room Numbers Omitted | Generated: ${dateLabel}`, 28, 54);
+
+    let cursorY = 72;
+    labGroups.forEach((group) => {
+      const estimatedHeight = 32 + (group.rows.length + 1) * 20;
+      if (cursorY + estimatedHeight > pageHeight - 48 && cursorY > 90) {
+        doc.addPage();
+        cursorY = 44;
+      }
+
+      doc.setFontSize(11);
+      doc.setTextColor(30, 58, 138);
+      doc.text(group.heading, 28, cursorY);
+
+      autoTable(doc, {
+        startY: cursorY + 8,
+        head: [['Batch', 'Day', 'Time', 'Faculty']],
+        body: group.rows.map((s) => {
+          const secCtx = multiSection && s._sectionName
+            ? (s._semesterName ? ` (${s._semesterName} - ${s._sectionName})` : ` (${s._sectionName})`)
+            : (s._sectionName ? ` (${s._sectionName})` : '');
+          const batchLabel = s.batch ? `${s.batch}${secCtx}` : (secCtx.trim() || '-');
+          return [
+            batchLabel,
+            s.day_of_week || '-',
+            formatTimeRange(s),
+            formatFacultyNames(s),
+          ];
+        }),
+        theme: 'grid',
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 5,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.5,
+        },
+        headStyles: {
+          fillColor: [37, 99, 235],
+          textColor: 255,
+          halign: 'left',
+        },
+        columnStyles: {
+          0: { cellWidth: 130 },
+          1: { cellWidth: 95 },
+          2: { cellWidth: 110 },
+        },
+        margin: { left: 28, right: 28, bottom: 42 },
+        pageBreak: 'avoid',
+      });
+
+      cursorY = (doc.lastAutoTable?.finalY || cursorY + 60) + 22;
+    });
+  }
+
+  // 3. Allocation Validation Report
+  const issues = validateSectionAllocations(allSessions);
+  doc.addPage();
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Allocation Validation Report', 28, 38);
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `Total Sessions Checked: ${allSessions.length} | Conflicts / Issues Found: ${issues.length} | Generated: ${dateLabel}`,
+    28,
+    54,
+  );
+
+  autoTable(doc, {
+    startY: 70,
+    head: [['Check / Issue Type', 'Details']],
+    body: issues.length > 0
+      ? issues.map((item) => [item.type, item.detail])
+      : [['Validation Passed', 'No batch conflicts, faculty conflicts, theory classroom overlaps, or invalid lab durations found.']],
+    theme: 'grid',
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 5,
+      lineColor: [203, 213, 225],
+      lineWidth: 0.5,
+    },
+    headStyles: {
+      fillColor: issues.length > 0 ? [185, 28, 28] : [22, 163, 74],
+      textColor: 255,
+    },
+    columnStyles: {
+      0: { cellWidth: 160 },
+    },
+    margin: { left: 28, right: 28, bottom: 42 },
+  });
+
+  // Consistent page numbers across the entire document
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p += 1) {
+    doc.setPage(p);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    const footerY = pageHeight - 20;
+    doc.text(`Generated: ${dateLabel}`, 28, footerY);
+    doc.text(`Page ${p} / ${totalPages}`, doc.internal.pageSize.getWidth() - 80, footerY);
+  }
 
   return doc;
 };
@@ -370,6 +746,10 @@ export const exportTimetableSectionsToExcel = async (sections, metadata = {}, fi
   sections.forEach((section) => {
     createExcelWorksheet(workbook, section, metadata);
   });
+
+  const allSessions = collectAllSessionsFromSections(sections);
+  createSubjectWiseLabExcelSheet(workbook, groupLabsBySubject(allSessions));
+  createValidationExcelSheet(workbook, validateSectionAllocations(allSessions));
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

@@ -11,6 +11,7 @@ from werkzeug.utils import secure_filename
 from api.utils import log_audit, require_admin
 from csv_handler.excel_table_parser import ExcelParseError, ExcelTableParser
 from csv_handler.image_table_parser import ImageParseError, ImageTableParser
+from csv_handler.universal_converter import UniversalDatasetConverter
 from csv_handler.uploader import CSVUploader
 from csv_handler.unified_importer import CSVImportError, UnifiedCSVImporter
 from extensions import db
@@ -438,11 +439,22 @@ def upload_csv():
     relational_dataset = None
     try:
         detected_sheets = []
+        binary_ext = None if is_image_upload else UniversalDatasetConverter.detect_binary_spreadsheet(saved_path)
+        treat_as_excel = is_excel_upload or (binary_ext in {'.xlsx', '.xls'})
+
         if is_image_upload:
             csv_content = ImageTableParser.image_to_csv_text(saved_path)
-        elif is_excel_upload:
+        elif treat_as_excel:
+            load_path = saved_path
+            temp_excel_path = None
+            if binary_ext and not is_excel_upload:
+                # Rename/copy temporarily with proper extension so openpyxl/xlrd accepts it
+                temp_excel_path = f"{saved_path}{binary_ext}"
+                os.replace(saved_path, temp_excel_path)
+                saved_path = temp_excel_path
+                load_path = temp_excel_path
             relational_dataset = ExcelTableParser.parse_relational_workbook(
-                saved_path,
+                load_path,
                 selected_sheets=selected_sheets,
             )
             if relational_dataset.get('is_relational_workbook'):
@@ -464,7 +476,7 @@ def upload_csv():
                         'worksheet_counts': relational_dataset.get('worksheet_counts', []),
                     }), 422
             else:
-                parsed_workbook = ExcelTableParser.parse_workbook(saved_path, selected_sheets=selected_sheets)
+                parsed_workbook = ExcelTableParser.parse_workbook(load_path, selected_sheets=selected_sheets)
                 if parsed_workbook.get('errors'):
                     raise ExcelParseError(parsed_workbook['message'])
                 detected_sheets = [sheet.get('name') for sheet in parsed_workbook.get('sheets', []) if sheet.get('name')]
@@ -477,6 +489,18 @@ def upload_csv():
         else:
             with open(saved_path, 'r', encoding='utf-8-sig') as csv_file:
                 csv_content = csv_file.read()
+            stacked_relational = UniversalDatasetConverter.try_parse_stacked_relational_csv(csv_content)
+            if stacked_relational and stacked_relational.get('is_relational_workbook'):
+                relational_dataset = stacked_relational
+                detected_sheets = [
+                    sheet.get('name')
+                    for sheet in relational_dataset.get('sheets', [])
+                    if sheet.get('name')
+                ]
+            else:
+                converted_grid_csv = UniversalDatasetConverter.csv_grid_to_csv_text(csv_content)
+                if converted_grid_csv:
+                    csv_content = converted_grid_csv
     except UnicodeDecodeError:
         upload_log.status = 'failed'
         upload_log.error_message = 'File must be UTF-8 encoded CSV'
