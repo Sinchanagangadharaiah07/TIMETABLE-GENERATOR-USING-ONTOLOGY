@@ -178,13 +178,6 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
 
   return Object.values(groupedBySection).map((sectionSessions) => {
     const timelineColumns = fixedTimelineColumns;
-    const theoryRooms = Array.from(new Set(
-      sectionSessions
-        .filter((session) => !(session.is_lab || session.duration_slots >= 2 || session.room_type === 'lab'))
-        .map((session) => session.room)
-        .filter(Boolean)
-    ));
-
     // Track which sessions have been consumed by multi-slot sessions (LABs)
     const consumedSlots = new Set();
 
@@ -210,7 +203,7 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
 
         // Check for multi-slot sessions (LABs / practicals / mini-projects)
         for (const session of matchingSessions) {
-          const span = (session.is_lab || session.duration_slots >= 2)
+          const span = session.is_lab
             ? Math.max(2, Number(session.duration_slots || 2))
             : Number(session.duration_slots || 1);
           if (span >= 2) {
@@ -231,8 +224,6 @@ const buildTimetableSections = (timetable, filters, lookupOptions) => {
       sectionName: selectedSection?.name || sectionSessions[0]?.section || 'Section',
       semesterName: selectedSemester?.name || timetable.semester || 'Semester',
       departmentName: selectedDepartment?.name || sectionSessions[0]?.department || 'Department',
-      theoryRoomLabel: theoryRooms.join(', '),
-      roomLabel: theoryRooms.length > 0 ? `Theory Classroom: ${theoryRooms.join(', ')}` : 'Theory Timetable',
       timelineColumns,
       grid,
     };
@@ -1752,7 +1743,6 @@ const Dashboard = () => {
   const classroomRooms = rooms.filter((room) => !detectedLabRooms.some((lab) => lab.id === room.id));
   const usedRoomIds = new Set(allSessions.map((session) => session.room_id || session.room).filter(Boolean));
   const usedClassroomCount = classroomRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.room_number) || usedRoomIds.has(room.name)).length;
-  const usedLabCount = detectedLabRooms.filter((room) => usedRoomIds.has(room.id) || usedRoomIds.has(room.room_number) || usedRoomIds.has(room.name)).length;
   const scheduledSectionIds = new Set(allSessions.map((session) => session.section_id || session.section).filter(Boolean));
   const completionRate = totalSections > 0 ? Math.round((scheduledSectionIds.size / totalSections) * 100) : 0;
   const realDepartmentData = lookupOptions.departments.map((department, index) => {
@@ -1794,7 +1784,6 @@ const Dashboard = () => {
     { label: 'Departments', value: stats.totalDepartments || lookupOptions.departments.length, icon: FiBriefcase, accent: '#0f766e', trend: 'Live', helper: ' academic units' },
     { label: 'Total Sections', value: totalSections, icon: FiGrid, accent: '#10b981', trend: 'Live', helper: ' active sections' },
     { label: 'Classrooms', value: stats.totalLectureRooms ?? classroomRooms.length, icon: FiLayers, accent: '#06b6d4', trend: 'Live', helper: ' lecture rooms' },
-    { label: 'Laboratories', value: stats.totalLabRooms ?? detectedLabRooms.length, icon: FiDatabase, accent: '#ef4444', trend: 'Live', helper: ' lab rooms' },
     { label: 'Generated Timetables', value: generatedTimetableCount, icon: FiCalendar, accent: '#f59e0b', trend: 'Live', helper: ' available schedules' },
     { label: 'Pending Timetables', value: Math.max(0, totalSections - scheduledSectionIds.size), icon: FiClock, accent: '#ea580c', trend: 'Review', helper: ' remaining sections' },
     { label: 'Active Users', value: stats.totalActiveUsers ?? userStats.active, icon: FiUser, accent: '#4f46e5', trend: 'Live', helper: ' enabled accounts' },
@@ -1822,7 +1811,6 @@ const Dashboard = () => {
   const performanceItems = [
     { label: 'Classroom utilization', value: classroomRooms.length ? Math.round((usedClassroomCount / classroomRooms.length) * 100) : 0, accent: '#2563eb', hasData: hasSessionData && classroomRooms.length > 0 },
     { label: 'Teacher workload coverage', value: stats.totalTeachers ? Math.min(100, Math.round((new Set(allSessions.map((s) => s.teacher_id).filter(Boolean)).size / stats.totalTeachers) * 100)) : 0, accent: '#7c3aed', hasData: hasSessionData && (stats.totalTeachers || 0) > 0 },
-    { label: 'Lab utilization', value: detectedLabRooms.length ? Math.round((usedLabCount / detectedLabRooms.length) * 100) : 0, accent: '#10b981', hasData: hasSessionData && detectedLabRooms.length > 0 },
     { label: 'Timetable coverage', value: totalSections > 0 ? Math.min(100, Math.round((scheduledSectionIds.size / totalSections) * 100)) : 0, accent: '#f59e0b', hasData: hasSessionData },
   ];
   const calendarDays = buildCalendarDays(now);
@@ -1931,12 +1919,6 @@ const Dashboard = () => {
           margin-top: 2px;
           display: inline-block;
         }
-        .slot-room {
-          font-size: 10px;
-          font-weight: 500;
-          color: #475569;
-          display: block;
-        }
         .slot-entry-clean .slot-subject {
           font-size: 11.5px;
           font-weight: 500;
@@ -2007,11 +1989,6 @@ const Dashboard = () => {
           font-size: 9px;
           font-weight: 600;
           margin-top: 2px;
-          display: block;
-        }
-        .weekly-session-clean .slot-room {
-          font-size: 9px;
-          font-weight: 400;
           display: block;
         }
         .weekly-session-clean .slot-subject {
@@ -2901,8 +2878,7 @@ const Dashboard = () => {
                     <div key={timetable.id} className="timetable-card">
                       <div className="panel-header">
                         <div>
-                          <strong>{timetable.name}</strong>
-                          <span>{timetable.semester}</span>
+                          <strong>{timetable.semester || 'Timetable'}</strong>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <span className="pill">Fitness {Number(timetable.fitness_score || 0).toFixed(2)}</span>
@@ -2921,7 +2897,7 @@ const Dashboard = () => {
                           <div key={`${timetable.id}-${sectionGrid.sectionName}`} className="timetable-sheet">
                             <div className="timetable-sheet-header">
                               <h4>{user?.institution_code || 'Institution'} Timetable</h4>
-                              <p>{sectionGrid.departmentName} | {sectionGrid.semesterName} | Section {sectionGrid.sectionName} | {sectionGrid.roomLabel}</p>
+                              <p>{sectionGrid.departmentName} | {sectionGrid.semesterName} | Section {sectionGrid.sectionName}</p>
                             </div>
                             <div className="timetable-table-wrap">
                               <table className="timetable-table">
@@ -2974,7 +2950,7 @@ const Dashboard = () => {
                                             ? Math.max(
                                               1,
                                               ...cellSessions.map((session) => (
-                                                (session.is_lab || session.duration_slots >= 2)
+                                                session.is_lab
                                                   ? Math.max(2, Number(session.duration_slots || 2))
                                                   : Number(session.duration_slots || 1)
                                               )),
@@ -3000,7 +2976,7 @@ const Dashboard = () => {
                                                     const lecturerName = [session.teacher, session.secondary_teacher]
                                                       .filter(Boolean)
                                                       .join(' / ') || 'Faculty TBD';
-                                                    const isLab = Boolean(session.is_lab || session.duration_slots >= 2);
+                                                    const isLab = Boolean(session.is_lab);
                                                     return (
                                                       <div
                                                         key={session.id}
@@ -3011,9 +2987,6 @@ const Dashboard = () => {
                                                           {subjectName && <span className="slot-name-regular">{subjectName}</span>}
                                                         </div>
                                                         <span className="slot-teacher">{lecturerName}</span>
-                                                        {!isLab && session.room ? (
-                                                          <span className="slot-room">Room: {session.room}</span>
-                                                        ) : null}
                                                         {isLab && session.batch ? (
                                                           <span className="slot-batch">{session.batch}</span>
                                                         ) : null}
@@ -3652,7 +3625,7 @@ const Dashboard = () => {
                           ));
                           const span = matched.length > 0
                             ? Math.max(1, ...matched.map((item) => (
-                              (item.is_lab || item.duration_slots >= 2) ? Math.max(2, Number(item.duration_slots || 2)) : Number(item.duration_slots || 1)
+                              item.is_lab ? Math.max(2, Number(item.duration_slots || 2)) : Number(item.duration_slots || 1)
                             )))
                             : 1;
                           if (span > 1) {
@@ -3669,7 +3642,7 @@ const Dashboard = () => {
                                     const subjectCode = session.subject_code || '';
                                     const subjectName = session.subject || '';
                                     const lecturerName = [session.teacher, session.secondary_teacher].filter(Boolean).join(' / ') || 'Faculty TBD';
-                                    const isLab = Boolean(session.is_lab || session.duration_slots >= 2);
+                                    const isLab = Boolean(session.is_lab);
                                     return (
                                       <div key={session.id} className={`weekly-session-clean ${isLab ? 'lab' : 'theory'}`}>
                                         <div className="slot-subject-line">
@@ -3678,7 +3651,6 @@ const Dashboard = () => {
                                         </div>
                                         <span className="slot-teacher">{lecturerName}</span>
                                         {isLab && session.batch ? <span className="slot-batch">{session.batch}</span> : null}
-                                        {!isLab && session.room ? <span className="slot-room">Room: {session.room}</span> : null}
                                       </div>
                                     );
                                   })}

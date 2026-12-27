@@ -27,7 +27,7 @@ const safeSheetName = (value, fallback) => {
 };
 
 const isLabSession = (session) => Boolean(
-  session && (session.is_lab || (session.duration_slots || 1) >= 2 || String(session.room_type || '').toLowerCase() === 'lab')
+  session && session.is_lab
 );
 
 const getSessionSpan = (cellSessions) => {
@@ -50,21 +50,6 @@ const formatTimeRange = (session) => {
     session.start_time && session.end_time ? `${session.start_time}–${session.end_time}` : session.time_slot || ''
   );
   return String(raw).replace(/\s*-\s*/g, '–');
-};
-
-const formatSectionTheoryRooms = (section) => {
-  if (section.theoryRoomLabel) return section.theoryRoomLabel;
-  const rooms = new Set();
-  (section.grid || []).forEach((dayRow) => {
-    (dayRow.cells || []).forEach((cellSessions) => {
-      (cellSessions || []).forEach((s) => {
-        if (!isLabSession(s) && s.room) {
-          rooms.add(s.room);
-        }
-      });
-    });
-  });
-  return Array.from(rooms).join(', ');
 };
 
 const collectAllSessionsFromSections = (sections) => {
@@ -217,13 +202,10 @@ const validateSectionAllocations = (sessions) => {
 const buildSheetHeaderRows = (sheet, section, metadata) => {
   const institutionName = metadata.institutionName || 'Institution';
   const generatedOn = metadata.generatedOn || formatDateLabel(new Date());
-  const theoryRooms = formatSectionTheoryRooms(section);
   const titleRow = [`${institutionName} Timetable`];
   const subtitleRow = [`Department: ${section.departmentName}`];
   const detailsRow = [
-    `Semester: ${section.semesterName} | Section: ${section.sectionName}`
-    + (theoryRooms ? ` | Theory Classroom: ${theoryRooms}` : '')
-    + ` | Generated: ${generatedOn}`,
+    `Semester: ${section.semesterName} | Section: ${section.sectionName} | Generated: ${generatedOn}`,
   ];
 
   sheet.addRow(titleRow);
@@ -343,9 +325,6 @@ const createExcelWorksheet = (workbook, section, metadata) => {
         }
         lines.push(formatTimeRange(session));
         lines.push(formatFacultyNames(session));
-        if (!isLabSession(session) && session.room) {
-          lines.push(`Room: ${session.room}`);
-        }
         if (isLabSession(session) && session.batch) {
           lines.push(`Batch: ${session.batch}`);
         }
@@ -471,11 +450,8 @@ const createPdfDocument = (sections, metadata) => {
   }
 
   const pages = validSections.map((section) => {
-    const theoryRooms = formatSectionTheoryRooms(section);
     const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} Section ${section.sectionName}`;
-    const subtitle = theoryRooms
-      ? `Theory Classroom: ${theoryRooms} | Generated: ${dateLabel}`
-      : `Generated: ${dateLabel}`;
+    const subtitle = `Generated: ${dateLabel}`;
     const body = [];
     const columnHeadings = ['Day / Time', ...section.timelineColumns.map((column) => (
       column.type === 'break'
@@ -525,9 +501,6 @@ const createPdfDocument = (sections, metadata) => {
             lines.push(codeName);
             lines.push(formatTimeRange(session));
             lines.push(formatFacultyNames(session));
-            if (session.room) {
-              lines.push(`Room: ${session.room}`);
-            }
           }
           return lines.join('\n');
         }).join('\n');

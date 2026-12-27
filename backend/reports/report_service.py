@@ -79,8 +79,7 @@ def _is_on_leave_during_semester(teacher, semester):
     return True
 
 
-def _session_is_project(session):
-    subject = getattr(session, "subject", None)
+def _subject_is_project(subject):
     if not subject:
         return False
     code = (subject.code or "").strip().upper()
@@ -90,13 +89,62 @@ def _session_is_project(session):
     return any(token in name for token in ("mini project", "mini-project", "project", "internship", "seminar"))
 
 
+def _session_is_project(session):
+    return _subject_is_project(getattr(session, "subject", None))
+
+
 def _session_is_lab(session):
     if not session.subject or not session.subject.requires_lab:
+        return False
+    # Project courses scheduled as single-slot unbatched periods represent supervised project hours.
+    if _subject_is_project(session.subject) and (session.duration_slots or 1) < 2 and not (session.batch or "").strip():
         return False
     # For integrated theory+lab subjects, theory sessions have duration_slots=1 and no batch
     if getattr(session.subject, "theory_hours", None):
         return bool((session.duration_slots or 1) >= 2 or (session.batch or "").strip())
     return True
+
+
+def _load_workbook_faculty_map(institution_id, teachers):
+    """Map (subject_code, section_name) -> {teacher_id} from WorkbookImportRecord faculty_subject."""
+    by_code = {t.employee_id.strip().upper(): t.id for t in teachers if getattr(t, "employee_id", None)}
+    by_name = {}
+    for t in teachers:
+        if getattr(t, "user", None):
+            full = f"{t.user.first_name or ''} {t.user.last_name or ''}".strip().lower()
+            if full:
+                by_name[full] = t.id
+
+    mapping = defaultdict(set)
+    rows = WorkbookImportRecord.query.filter_by(
+        institution_id=institution_id,
+        sheet_name="faculty_subject",
+    ).all()
+    for row in rows:
+        raw_payload = getattr(row, "payload", None)
+        if isinstance(raw_payload, str):
+            try:
+                raw_payload = json.loads(raw_payload)
+            except ValueError:
+                raw_payload = {}
+        payload = (raw_payload or {}).get("values") or raw_payload or {}
+        subj_code = str(payload.get("Subject_Code") or payload.get("subject_code") or "").strip().upper()
+        sec_name = str(payload.get("Section") or payload.get("section") or "").strip().upper()
+        sec_short = sec_name.split("-")[-1].strip() if "-" in sec_name else sec_name
+        fac_code = str(
+            payload.get("Faculty_ID")
+            or payload.get("Faculty_Code")
+            or payload.get("faculty_id")
+            or payload.get("faculty_code")
+            or ""
+        ).strip().upper()
+        fac_name = str(payload.get("Faculty_Name") or payload.get("faculty_name") or "").strip().lower()
+        tid = by_code.get(fac_code) or by_name.get(fac_name)
+        if subj_code and tid:
+            mapping[(subj_code, sec_short or sec_name)].add(tid)
+            if sec_name and sec_short != sec_name:
+                mapping[(subj_code, sec_name)].add(tid)
+    return mapping
 
 
 def _slot_minutes(slot):
@@ -306,10 +354,23 @@ def _get_report_context(
 
     slots = TimeSlot.query.filter_by(
         institution_id=institution_id, is_active=True
-    ).order_by(TimeSlot.slot_order).all()
+    ).order_by(TimeSlot.start_time, TimeSlot.slot_order).all()
+    referenced_slot_ids = {s.time_slot_id for s in sessions if s.time_slot_id}
+    base_slots = [s for s in slots if _slot_minutes(s) <= 75]
+    candidate_slots = base_slots if base_slots else slots
+    # Prefer slots actually referenced by scheduled sessions when duplicate time windows exist.
+    candidate_slots.sort(
+        key=lambda s: (
+            s.start_time or datetime.min.time(),
+            0 if s.id in referenced_slot_ids else 1,
+            s.slot_order or 0,
+        )
+    )
     slots_by_order = defaultdict(list)
-    for slot in slots:
-        slots_by_order[slot.institution_id].append(slot)
+    for slot in candidate_slots:
+        bucket = slots_by_order[slot.institution_id]
+        if not bucket or slot.start_time >= bucket[-1].end_time:
+            bucket.append(slot)
 
     rooms = {
         room.id: room
@@ -836,6 +897,10 @@ def build_timetable_accuracy_report(
     teacher_by_id = {
         teacher.id: teacher for teacher in context.get("all_teachers", context["teachers"])
     }
+    workbook_faculty_map = _load_workbook_faculty_map(
+        context["timetable"].institution_id,
+        teacher_by_id.values(),
+    )
     active_slot_ids = {
         slot.id
         for slots in context["slots_by_order"].values()
@@ -990,9 +1055,20 @@ def build_timetable_accuracy_report(
                     session,
                 ))
                 continue
-            qualified = bool(
-                session.subject and any(item.id == session.subject_id for item in teacher.subjects)
-            )
+            if session.subject and getattr(session.subject, "teachers", None):
+                qualified = any(item.id == session.subject_id for item in teacher.subjects)
+            elif session.subject:
+                sec_name = (session.section.name or "").strip().upper() if session.section else ""
+                sec_short = sec_name.split("-")[-1].strip() if "-" in sec_name else sec_name
+                code = (session.subject.code or "").strip().upper()
+                allowed_ids = (
+                    workbook_faculty_map.get((code, sec_name), set())
+                    | workbook_faculty_map.get((code, sec_short), set())
+                    | workbook_faculty_map.get((code, ""), set())
+                )
+                qualified = teacher.id in allowed_ids
+            else:
+                qualified = False
             add_check("Faculty subject allocation", "Hard", qualified)
             if not qualified:
                 add_violation(_violation(
@@ -1141,7 +1217,7 @@ def build_timetable_accuracy_report(
                     "Schedule the missing required subject hours in the selected timetable.",
                     example,
                 ))
-            if subject.requires_lab:
+            if subject.requires_lab and not _subject_is_project(subject):
                 required_lab_sessions = max(1, int((required_hours + 1) // 2)) if required_hours else 0
                 actual_lab_sessions = sum(
                     1 for session in unique_sessions

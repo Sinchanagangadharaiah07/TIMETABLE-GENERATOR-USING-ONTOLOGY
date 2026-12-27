@@ -1,7 +1,7 @@
 {
-  "model_version": "v20261207130442",
+  "model_version": "v20261227195423",
   "algorithm": "RandomForestClassifier",
-  "trained_at": "2026-12-07T13:04:42.458729+00:00",
+  "trained_at": "2026-12-27T19:54:23.551563+00:00",
   "feature_columns": [
     "faculty_id",
     "subject_code",
@@ -61,6 +61,6 @@
     },
     "prepared_dataset": "C:\\Users\\gsinc\\Desktop\\Onto\\backend\\data\\validated_training_records.csv"
   },
-  "model_file": "v20261207130442.joblib",
+  "model_file": "v20261227195423.joblib",
   "status": "available"
 }

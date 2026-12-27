@@ -4,13 +4,15 @@ Integrates with OWL ontology from Protégé
 """
 
 import logging
-from typing import List, Dict, Tuple, Optional
+import math
+from typing import List, Dict, Tuple, Optional, Set
 from datetime import time
 from models.db_models import (
     Teacher, Room, TimeSlot, Section, Subject, 
     UnavailableSlot, RoomAvailability, ClassSession
 )
 from .owl_loader import OWLOntologyLoader
+from timetable.requirements import is_project_subject
 
 logger = logging.getLogger(__name__)
 
@@ -34,193 +36,190 @@ class OntologyEngine:
         # Extract constraints from OWL
         self.hard_constraints = self.owl_loader.get_hard_constraints()
         self.soft_constraints = self.owl_loader.get_soft_constraints()
+        self.hard_constraint_names: Set[str] = {c['name'] for c in self.hard_constraints}
+        self.soft_constraint_names: Set[str] = {c['name'] for c in self.soft_constraints}
         
         logger.info(f"✅ [ONTOLOGY] Loaded {len(self.hard_constraints)} hard constraints")
         logger.info(f"✅ [ONTOLOGY] Loaded {len(self.soft_constraints)} soft constraints")
+
+    def has_hard_constraint(self, name: str) -> bool:
+        """Return True if the named HardConstraint is active in the OWL ontology."""
+        return name in self.hard_constraint_names
+
+    def has_soft_constraint(self, name: str) -> bool:
+        """Return True if the named SoftConstraint is active in the OWL ontology."""
+        return name in self.soft_constraint_names
+
+    @staticmethod
+    def _expanded_slot_ids(cls, slot_index_by_id: Optional[Dict[str, int]] = None,
+                           ordered_slots: Optional[List[TimeSlot]] = None) -> List[str]:
+        slot_id = getattr(cls, 'time_slot_id', None)
+        if not slot_id:
+            return []
+        duration = max(1, int(getattr(cls, 'duration_slots', 1) or 1))
+        if slot_index_by_id and ordered_slots and slot_id in slot_index_by_id:
+            idx = slot_index_by_id[slot_id]
+            return [ts.id for ts in ordered_slots[idx: idx + duration]]
+        return [slot_id]
     
     # ========================================
     # HARD CONSTRAINTS (from OWL)
     # ========================================
     
     def check_no_teacher_conflict(self, teacher: Teacher, day: str, 
-                                  time_slot: TimeSlot, existing_classes: List) -> bool:
+                                  time_slot: TimeSlot, existing_classes: List,
+                                  duration_slots: int = 1,
+                                  slot_index_by_id: Optional[Dict[str, int]] = None,
+                                  ordered_slots: Optional[List[TimeSlot]] = None) -> bool:
         """
         ✅ OWL CONSTRAINT: NoTeacherConflict
-        Teacher cannot teach multiple classes at same time
-        
-        Ontology Rule:
-        Teacher → teaches → Subject
-        ClassSession → classHasTeacher → Teacher
-        → Functional: max(teaches) = 1 per time slot
+        Teacher cannot teach multiple classes at same time (primary or secondary).
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'NoTeacherConflict'), None)
-        
-        if not constraint:
-            logger.warning("NoTeacherConflict constraint not found in ontology")
+        if not self.has_hard_constraint('NoTeacherConflict'):
             return True
-        
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
-        logger.debug(f"   Rule: {constraint.get('comment', 'N/A')}")
+
+        target_slots = {time_slot.id}
+        if slot_index_by_id and ordered_slots and time_slot.id in slot_index_by_id:
+            idx = slot_index_by_id[time_slot.id]
+            target_slots = {ts.id for ts in ordered_slots[idx: idx + max(1, duration_slots)]}
         
         for cls in existing_classes:
-            if (cls.teacher_id == teacher.id and 
-                cls.day_of_week == day and 
-                cls.time_slot_id == time_slot.id):
-                logger.debug(f"   ❌ Violation found: Teacher {teacher.user.email} has conflict")
+            if getattr(cls, 'day_of_week', None) != day:
+                continue
+            teacher_ids = {getattr(cls, 'teacher_id', None), getattr(cls, 'secondary_teacher_id', None)} - {None}
+            if teacher.id not in teacher_ids:
+                continue
+            cls_slots = self._expanded_slot_ids(cls, slot_index_by_id, ordered_slots)
+            if any(sid in target_slots for sid in cls_slots):
                 return False
         
-        logger.debug(f"   ✅ Passed")
         return True
     
     def check_no_room_conflict(self, room: Room, day: str, 
-                               time_slot: TimeSlot, existing_classes: List) -> bool:
+                               time_slot: TimeSlot, existing_classes: List,
+                               duration_slots: int = 1,
+                               slot_index_by_id: Optional[Dict[str, int]] = None,
+                               ordered_slots: Optional[List[TimeSlot]] = None) -> bool:
         """
         ✅ OWL CONSTRAINT: NoRoomConflict
-        Room cannot host multiple classes at same time
-        
-        Ontology Rule:
-        Room → contains → ClassSession (implicit)
-        → max(contains) = 1 per time slot
+        Room cannot host multiple classes at same time.
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'NoRoomConflict'), None)
-        
-        if not constraint:
-            logger.warning("NoRoomConflict constraint not found in ontology")
+        if not self.has_hard_constraint('NoRoomConflict'):
             return True
-        
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
+
+        target_slots = {time_slot.id}
+        if slot_index_by_id and ordered_slots and time_slot.id in slot_index_by_id:
+            idx = slot_index_by_id[time_slot.id]
+            target_slots = {ts.id for ts in ordered_slots[idx: idx + max(1, duration_slots)]}
         
         for cls in existing_classes:
-            if (cls.room_id == room.id and 
-                cls.day_of_week == day and 
-                cls.time_slot_id == time_slot.id):
-                logger.debug(f"   ❌ Violation: Room {room.room_number} double-booked")
+            if getattr(cls, 'day_of_week', None) != day:
+                continue
+            if getattr(cls, 'room_id', None) != room.id:
+                continue
+            cls_slots = self._expanded_slot_ids(cls, slot_index_by_id, ordered_slots)
+            if any(sid in target_slots for sid in cls_slots):
                 return False
         
-        logger.debug(f"   ✅ Passed")
         return True
     
     def check_no_section_conflict(self, section: Section, day: str, 
-                                  time_slot: TimeSlot, existing_classes: List) -> bool:
+                                  time_slot: TimeSlot, existing_classes: List,
+                                  batch: Optional[str] = None,
+                                  duration_slots: int = 1,
+                                  slot_index_by_id: Optional[Dict[str, int]] = None,
+                                  ordered_slots: Optional[List[TimeSlot]] = None) -> bool:
         """
         ✅ OWL CONSTRAINT: NoSectionConflict
-        Section cannot have simultaneous classes
-        
-        Ontology Rule:
-        Section → hasSectionSubject → Subject
-        ClassSession → classHasSection → Section
-        → max(classHasSection) = 1 per time slot
+        Section cannot have simultaneous full-section classes, nor a full-section class
+        overlapping batch labs; distinct lab batches of the same section may run concurrently.
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'NoSectionConflict'), None)
-        
-        if not constraint:
-            logger.warning("NoSectionConflict constraint not found in ontology")
+        if not self.has_hard_constraint('NoSectionConflict'):
             return True
-        
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
+
+        target_slots = {time_slot.id}
+        if slot_index_by_id and ordered_slots and time_slot.id in slot_index_by_id:
+            idx = slot_index_by_id[time_slot.id]
+            target_slots = {ts.id for ts in ordered_slots[idx: idx + max(1, duration_slots)]}
+        norm_batch = (batch or '').strip().upper()
         
         for cls in existing_classes:
-            if (cls.section_id == section.id and 
-                cls.day_of_week == day and 
-                cls.time_slot_id == time_slot.id):
-                logger.debug(f"   ❌ Violation: Section has conflict")
+            if getattr(cls, 'section_id', None) != section.id or getattr(cls, 'day_of_week', None) != day:
+                continue
+            cls_slots = self._expanded_slot_ids(cls, slot_index_by_id, ordered_slots)
+            if not any(sid in target_slots for sid in cls_slots):
+                continue
+            cls_batch = (getattr(cls, 'batch', None) or '').strip().upper()
+            if not norm_batch or not cls_batch or norm_batch == cls_batch:
                 return False
         
-        logger.debug(f"   ✅ Passed")
         return True
     
-    def check_room_capacity(self, room: Room, section: Section) -> bool:
+    def check_room_capacity(self, room: Room, section: Section, batch: Optional[str] = None) -> bool:
         """
         ✅ OWL CONSTRAINT: RoomCapacityConstraint
-        Room.capacity >= Section.studentCount
-        
-        Ontology Rules:
-        Room.capacity (datatype: integer)
-        Section.studentCount (datatype: integer)
+        Room.capacity >= required student count (full section for theory, batch size for labs).
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'RoomCapacityConstraint'), None)
-        
-        if not constraint:
-            logger.warning("RoomCapacityConstraint not found in ontology")
+        if not self.has_hard_constraint('RoomCapacityConstraint'):
             return True
-        
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
-        logger.debug(f"   Rule: {constraint.get('comment', 'N/A')}")
-        
-        if room.capacity < section.student_count:
-            logger.debug(f"   ❌ Violation: Room capacity ({room.capacity}) < Section size ({section.student_count})")
-            return False
-        
-        logger.debug(f"   ✅ Passed")
-        return True
+
+        required = section.student_count or 0
+        if (batch or '').strip():
+            batch_count = len(getattr(section, 'student_batches', None) or []) or 3
+            required = math.ceil(required / max(1, batch_count))
+        return (room.capacity or 0) >= required
     
-    def check_room_type_match(self, room: Room, subject: Subject) -> bool:
+    def check_room_type_match(self, room: Room, subject: Subject, is_lab_session: Optional[bool] = None) -> bool:
         """
         ✅ OWL CONSTRAINT: RoomTypeConstraint
-        Lab subjects require lab rooms
-        
-        Ontology Rules:
-        Room → hasRoomType → RoomType
-        Subject → requiredRoomType → RoomType
-        RoomType instances: Laboratory, LectureHall, SeminarHall
+        Lab sessions require lab rooms; theory sessions require non-lab rooms.
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'RoomTypeConstraint'), None)
-        
-        if not constraint:
-            logger.warning("RoomTypeConstraint not found in ontology")
+        if not self.has_hard_constraint('RoomTypeConstraint'):
             return True
-        
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
-        logger.debug(f"   Rule: {constraint.get('comment', 'N/A')}")
-        
-        if subject.requires_lab:
-            # Property from OWL: hasRoomType relationship
-            if room.room_type != 'lab':
-                logger.debug(f"   ❌ Violation: Lab subject requires lab room, got {room.room_type}")
-                return False
-            logger.debug(f"   ✅ Lab room requirement met")
-        
-        logger.debug(f"   ✅ Passed")
-        return True
+
+        requires_lab_room = bool(is_lab_session) if is_lab_session is not None else (
+            bool(subject.requires_lab) and not is_project_subject(subject)
+        )
+        room_type = (room.room_type or '').strip().lower()
+        if requires_lab_room:
+            return room_type == 'lab'
+        return room_type != 'lab'
     
     def check_teacher_availability(self, teacher: Teacher, day: str, 
                                    time_slot: TimeSlot) -> bool:
         """
         ✅ OWL CONSTRAINT: TeacherAvailabilityConstraint
-        Teacher must be available (not on leave, not in unavailable slots)
-        
-        Ontology Rules:
-        Teacher.isOnLeave (datatype: boolean)
-        Teacher → unavailableOn → TimeSlot
-        TimeSlot.startTime, TimeSlot.endTime (datatype: time)
+        Teacher must be available (not on leave, not in unavailable slots).
         """
-        constraint = next((c for c in self.hard_constraints if c['name'] == 'TeacherAvailabilityConstraint'), None)
-        
-        if not constraint:
-            logger.warning("TeacherAvailabilityConstraint not found in ontology")
+        if not self.has_hard_constraint('TeacherAvailabilityConstraint'):
             return True
         
-        logger.debug(f"🔍 [ONTOLOGY] Checking: {constraint['name']}")
-        logger.debug(f"   Rule: {constraint.get('comment', 'N/A')}")
-        
-        # Property from OWL: isOnLeave
         if teacher.is_on_leave:
-            logger.debug(f"   ❌ Violation: Teacher {teacher.user.email} is on leave")
             return False
-        
-        # Property from OWL: unavailableOn relationship
-        unavailable = UnavailableSlot.query.filter_by(
-            teacher_id=teacher.id,
-            day_of_week=day
-        ).first()
-        
-        if unavailable:
-            if (unavailable.start_time <= time_slot.start_time < unavailable.end_time):
-                logger.debug(f"   ❌ Violation: Teacher unavailable in this slot")
+
+        unavail_list = getattr(teacher, 'unavailable_slots', None)
+        if unavail_list is None:
+            unavail_list = UnavailableSlot.query.filter_by(
+                teacher_id=teacher.id,
+                day_of_week=day
+            ).all()
+
+        for unavailable in unavail_list:
+            if (unavailable.day_of_week or '').lower() != (day or '').lower():
+                continue
+            if unavailable.start_time < time_slot.end_time and unavailable.end_time > time_slot.start_time:
                 return False
         
-        logger.debug(f"   ✅ Passed")
         return True
+
+    def check_teacher_subject_eligibility(self, teacher: Teacher, subject: Subject) -> bool:
+        """
+        ✅ OWL RELATIONSHIP: Teacher → teaches → Subject
+        Teacher must be allocated/qualified to teach the subject.
+        """
+        if not teacher or not subject:
+            return False
+        return any(item.id == subject.id for item in (teacher.subjects or []))
     
     # ========================================
     # SOFT CONSTRAINTS (from OWL)
@@ -293,38 +292,46 @@ class OntologyEngine:
     # VALIDATION METHODS
     # ========================================
     
-    def validate_resources(self, class_sessions: List[ClassSession], 
-                          time_slots: List[TimeSlot], 
-                          rooms: List[Room], 
-                          teachers: List[Teacher]) -> Dict:
+    def validate_resources(
+        self,
+        class_sessions: List[ClassSession],
+        time_slots: List[TimeSlot],
+        rooms: List[Room],
+        teachers: List[Teacher],
+        subjects_by_id: Optional[Dict[str, Subject]] = None,
+        sections_by_id: Optional[Dict[str, Section]] = None,
+    ) -> Dict:
         """
-        Comprehensive validation against OWL ontology
+        Comprehensive validation against OWL ontology (supports transient unattached ClassSession objects).
         """
         logger.info("\n🔗 [ONTOLOGY] Running comprehensive resource validation...")
         errors = []
-        
-        # Validate class requirements
+        teachers_by_id = {t.id: t for t in teachers}
+        subjects_by_id = dict(subjects_by_id or {})
+        sections_by_id = dict(sections_by_id or {})
+
+        lab_subjects = []
         for cls in class_sessions:
-            if not cls.subject or not cls.teacher or not cls.section:
+            subj = cls.subject or subjects_by_id.get(cls.subject_id)
+            teacher = cls.teacher or teachers_by_id.get(cls.teacher_id)
+            section = cls.section or sections_by_id.get(cls.section_id)
+            if not subj or not teacher or not section:
                 errors.append(f"Class {cls.id}: Missing required attributes from ontology")
                 logger.warning(f"   ❌ {errors[-1]}")
-        
-        # Validate teacher-subject relationships (from OWL: teaches property)
-        for cls in class_sessions:
-            if cls.subject not in cls.teacher.subjects:
-                errors.append(f"Teacher {cls.teacher.user.email} not qualified for {cls.subject.name}")
+                continue
+            if getattr(subj, 'requires_lab', False) and not is_project_subject(subj):
+                lab_subjects.append(subj)
+            if getattr(subj, 'teachers', None) and not self.check_teacher_subject_eligibility(teacher, subj):
+                email = teacher.user.email if getattr(teacher, 'user', None) else teacher.id
+                errors.append(f"Teacher {email} not qualified for {subj.name}")
                 logger.warning(f"   ❌ {errors[-1]}")
-        
-        # Validate rooms
-        lab_rooms = [r for r in rooms if r.room_type == 'lab']
-        lab_subjects = [c.subject for c in class_sessions if c.subject.requires_lab]
-        
+
+        lab_rooms = [r for r in rooms if (r.room_type or '').lower() == 'lab']
         if lab_subjects and not lab_rooms:
             errors.append("Lab subjects exist but no lab rooms available")
             logger.warning(f"   ❌ {errors[-1]}")
-        
+
         logger.info(f"✅ [ONTOLOGY] Validation complete: {len(errors)} errors found")
-        
         return {
             'valid': len(errors) == 0,
             'errors': errors

@@ -1,27 +1,35 @@
 """
-Constraint-aware timetable generator for academic scheduling.
+Constraint-aware & Ontology-guided Timetable Generator.
 
-Fixes:
-1. Validates all input data from database (allowing 0-hour activity subjects)
-2. Separates theory and lab scheduling logic (supports integrated theory + lab subjects)
-3. Schedules ALL lab batches (B1, B2, B3, etc.) in parallel with 2 consecutive slots
-4. Enforces break/lunch times strictly (labs never span across breaks)
-5. Assigns dedicated home lecture rooms per section & proper lab rooms for labs
-6. Respects section-specific faculty mappings and dynamically balances lab/theory teachers
-7. Prefetches DB entities into memory (eliminates N+1 queries)
-8. Fixes OutputValidator & _format_timetable bugs
+Implements the RVITM academic timetable structure:
+1. 5 working days (Monday-Friday), 7 atomic periods (09:00-17:00), strict Short Break (11:00-11:20)
+   and Lunch Break (13:20-14:00) enforcement.
+2. Subject-diverse parallel batch rotation for labs (e.g., B1/B2/B3 attending different lab
+   subjects simultaneously across distinct lab rooms in 2-hour contiguous blocks:
+   09:00-11:00, 11:20-13:20, 14:00-16:00).
+3. Exact credit-based theory allocation spread across all 5 working days without unnecessary
+   consecutive-day repetition or >2 continuous hours/day.
+4. Strict faculty subject eligibility (teacher_subject ontology relation), availability,
+   daily/weekly workload limits, physical room deduplication, and room capacity/type matching.
+5. Hybrid MRV backtracking + Genetic Algorithm optimization + strict OutputValidator +
+   per-semester/per-section validation reports.
 """
 
-import hashlib
+import json
 import logging
 import math
 import random
 import uuid
 from collections import defaultdict
-from datetime import datetime, time as datetime_time, timedelta
+from datetime import datetime, time as datetime_time
 from typing import Dict, List, Optional, Set, Tuple
 
+from constants import BREAK_TIMES, MAX_SCHEDULING_ATTEMPTS, WEEKDAYS
 from extensions import db
+from genetic_algorithm.chromosome import Chromosome, _filter_atomic_slots as _ga_filter_atomic_slots
+from genetic_algorithm.fitness import FitnessEvaluator
+from genetic_algorithm.ga_engine import GeneticAlgorithmEngine
+from ml.prediction import SchedulingMLGuide
 from models.db_models import (
     ClassSession,
     Department,
@@ -35,27 +43,14 @@ from models.db_models import (
     WorkbookImportRecord,
 )
 from ontology.engine import OntologyEngine
-from constants import WEEKDAYS, MAX_SCHEDULING_ATTEMPTS
-from ml.prediction import SchedulingMLGuide
+from timetable.requirements import (
+    is_project_subject,
+    project_daily_theory_limit,
+    required_lab_hours,
+    required_theory_hours,
+)
 
 logger = logging.getLogger(__name__)
-
-
-# ============================================================================
-# BREAK/LUNCH TIME CONSTANTS
-# ============================================================================
-BREAK_TIMES = {
-    'short_break': {
-        'start': datetime_time(11, 0),
-        'end': datetime_time(11, 20),
-        'name': 'Short Break',
-    },
-    'lunch': {
-        'start': datetime_time(13, 20),
-        'end': datetime_time(14, 0),
-        'name': 'Lunch Break',
-    },
-}
 
 
 class ConstraintViolation:
@@ -72,43 +67,8 @@ class ConstraintViolation:
 
 
 def _filter_atomic_slots(time_slots: List[TimeSlot]) -> List[TimeSlot]:
-    """
-    Filter active time slots to non-overlapping atomic class periods
-    (excluding break/lunch slots and overlapping multi-hour lab meta-slots).
-    """
-    if not time_slots:
-        return []
-
-    def _duration_mins(ts: TimeSlot) -> int:
-        if not ts.start_time or not ts.end_time:
-            return 60
-        delta = datetime.combine(datetime.min, ts.end_time) - datetime.combine(datetime.min, ts.start_time)
-        return max(1, int(delta.total_seconds() // 60))
-
-    def _is_break(ts: TimeSlot) -> bool:
-        if not ts.start_time or not ts.end_time:
-            return False
-        for b in BREAK_TIMES.values():
-            if ts.start_time < b['end'] and ts.end_time > b['start']:
-                return True
-        return False
-
-    # Prefer base ~50-65 minute slots; ignore break slots and 120-min composite slots
-    non_break = [ts for ts in time_slots if not _is_break(ts)]
-    base_slots = [ts for ts in non_break if _duration_mins(ts) <= 75]
-    candidates = base_slots if base_slots else non_break
-    candidates.sort(key=lambda ts: (ts.start_time, ts.slot_order or 0))
-
-    # Deduplicate overlapping slots (keep earliest/shortest)
-    atomic: List[TimeSlot] = []
-    for ts in candidates:
-        if not atomic:
-            atomic.append(ts)
-            continue
-        prev = atomic[-1]
-        if ts.start_time >= prev.end_time:
-            atomic.append(ts)
-    return atomic
+    """Filter active time slots to deduplicated atomic class periods (excluding break & composite lab slots)."""
+    return _ga_filter_atomic_slots(time_slots)
 
 
 def _expand_occupied_slots(
@@ -117,7 +77,7 @@ def _expand_occupied_slots(
     slot_index_by_id: Dict[str, int],
     ordered_slots: List[TimeSlot],
 ) -> List[TimeSlot]:
-    """Return the list of atomic TimeSlots occupied by a session."""
+    """Return the contiguous list of atomic TimeSlots occupied by a session."""
     idx = slot_index_by_id.get(start_slot_id)
     if idx is None:
         return []
@@ -125,12 +85,32 @@ def _expand_occupied_slots(
     return ordered_slots[idx: idx + count]
 
 
-class OutputValidator:
-    """Validates a complete timetable plan against ALL constraints."""
+def _deduplicate_physical_rooms(rooms: List[Room]) -> List[Room]:
+    """Deduplicate DB room records by physical room_number, preferring lab type if both exist."""
+    by_num: Dict[str, Room] = {}
+    for room in sorted(
+        rooms,
+        key=lambda r: (
+            0 if (r.room_type or '').strip().lower() == 'lab' else 1,
+            r.room_number or '',
+            r.id,
+        ),
+    ):
+        num = (room.room_number or '').strip().upper()
+        if not num:
+            num = room.id
+        if num not in by_num:
+            by_num[num] = room
+    return sorted(by_num.values(), key=lambda r: (r.room_number or '', r.id))
 
-    def __init__(self, institution_id: str, semester_id: str):
+
+class OutputValidator:
+    """Validates a complete timetable plan against ALL hard & soft constraints."""
+
+    def __init__(self, institution_id: str, semester_id: str, ontology_engine: Optional[OntologyEngine] = None):
         self.institution_id = institution_id
         self.semester_id = semester_id
+        self.ontology_engine = ontology_engine
         self.violations: List[ConstraintViolation] = []
 
     def validate(
@@ -140,10 +120,7 @@ class OutputValidator:
         time_slots: List[TimeSlot],
         caches: Optional[Dict] = None,
     ) -> Tuple[bool, List[ConstraintViolation]]:
-        """
-        Validate complete timetable plan.
-        Returns: (is_valid: bool, violations: List[ConstraintViolation])
-        """
+        """Validate complete timetable plan. Returns (is_valid, violations)."""
         self.violations = []
 
         if not plan or not class_sessions:
@@ -167,24 +144,101 @@ class OutputValidator:
         }
         sessions_by_id = {cs.id: cs for cs in class_sessions}
         ordered_slots = _filter_atomic_slots(time_slots) or sorted(
-            time_slots, key=lambda ts: (ts.start_time, ts.slot_order or 0)
+            time_slots, key=lambda ts: (ts.start_time or datetime_time(0, 0), ts.slot_order or 0)
         )
         slot_index_by_id = {ts.id: i for i, ts in enumerate(ordered_slots)}
         all_slots_by_id = {ts.id: ts for ts in time_slots}
 
         self._check_session_coverage(plan, class_sessions, subjects_by_id, sections_by_id)
         self._check_subject_frequency(plan, class_sessions, sessions_by_id, subjects_by_id, sections_by_id)
-        self._check_lab_constraints(plan, sessions_by_id, subjects_by_id, rooms_by_id)
+        self._check_lab_constraints(plan, sessions_by_id, subjects_by_id, rooms_by_id, slot_index_by_id, ordered_slots)
         self._check_faculty_clashes(plan, sessions_by_id, teachers_by_id, slot_index_by_id, ordered_slots)
         self._check_room_clashes(plan, sessions_by_id, rooms_by_id, slot_index_by_id, ordered_slots)
         self._check_batch_section_clashes(plan, sessions_by_id, sections_by_id, slot_index_by_id, ordered_slots)
         self._check_break_lunch_times(plan, sessions_by_id, slot_index_by_id, ordered_slots, all_slots_by_id)
         self._check_subject_codes(plan, sessions_by_id, subjects_by_id)
         self._check_faculty_assignment(plan, sessions_by_id, subjects_by_id, teachers_by_id)
+        self._check_consistent_theory_faculty(plan, sessions_by_id, subjects_by_id, sections_by_id)
+        self._check_room_capacity(plan, sessions_by_id, subjects_by_id, rooms_by_id, sections_by_id)
+        self._check_room_availability(plan, sessions_by_id, rooms_by_id)
+        self._check_faculty_availability(plan, sessions_by_id, subjects_by_id, teachers_by_id, slot_index_by_id, ordered_slots)
         self._check_teacher_workload(plan, sessions_by_id, teachers_by_id)
+        self._check_working_day_distribution(plan, sections_by_id)
+        self._check_subject_continuity(plan, sessions_by_id, subjects_by_id, sections_by_id)
+        self._check_external_allocations(plan, sessions_by_id, caches, slot_index_by_id, ordered_slots)
 
         critical = [v for v in self.violations if v.severity == 'critical']
         return len(critical) == 0, self.violations
+
+    def _check_external_allocations(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        caches: Dict,
+        slot_index_by_id: Dict[str, int],
+        ordered_slots: List[TimeSlot],
+    ) -> None:
+        external = caches.get('external_allocations')
+        if not external:
+            return
+        used_rooms, used_teachers, teacher_week_hours, teacher_day_hours, room_numbers = external
+        teachers_by_id = caches.get('teachers_by_id') or {}
+        week_hours = defaultdict(int, teacher_week_hours)
+        day_hours = defaultdict(int, teacher_day_hours)
+
+        for placement in plan:
+            session = sessions_by_id.get(placement.get('class_session_id'))
+            if not session:
+                continue
+            day = placement.get('day')
+            duration = max(1, int(session.duration_slots or 1))
+            occupied = _expand_occupied_slots(
+                placement.get('time_slot_id'), duration, slot_index_by_id, ordered_slots
+            )
+            slot_ids = [slot.id for slot in occupied]
+            room = (caches.get('rooms_by_id') or {}).get(placement.get('room_id'))
+            room_number = (room.room_number or '').strip().upper() if room else ''
+
+            for slot_id in slot_ids:
+                if (placement.get('room_id'), day, slot_id) in used_rooms or (
+                    room_number and (room_number, day, slot_id) in room_numbers
+                ):
+                    self.violations.append(ConstraintViolation(
+                        'external_room_clash',
+                        'critical',
+                        f"Room {room_number or placement.get('room_id')} conflicts with another active timetable on {day}",
+                        {'class_session_id': session.id, 'section_id': session.section_id},
+                    ))
+
+            for teacher_id in (placement.get('teacher_id'), placement.get('secondary_teacher_id')):
+                if not teacher_id:
+                    continue
+                for slot_id in slot_ids:
+                    if (teacher_id, day, slot_id) in used_teachers:
+                        teacher = teachers_by_id.get(teacher_id)
+                        self.violations.append(ConstraintViolation(
+                            'external_faculty_clash',
+                            'critical',
+                            f"Faculty {teacher.employee_id if teacher else teacher_id} conflicts with another active timetable on {day}",
+                            {'class_session_id': session.id, 'teacher_id': teacher_id, 'section_id': session.section_id},
+                        ))
+                week_hours[teacher_id] += duration
+                day_hours[(teacher_id, day)] += duration
+                teacher = teachers_by_id.get(teacher_id)
+                if teacher and teacher.max_hours_per_week and week_hours[teacher_id] > teacher.max_hours_per_week:
+                    self.violations.append(ConstraintViolation(
+                        'external_teacher_weekly_workload',
+                        'critical',
+                        f"Faculty {teacher.employee_id} exceeds weekly workload across active timetables",
+                        {'class_session_id': session.id, 'teacher_id': teacher_id},
+                    ))
+                if teacher and teacher.max_hours_per_day and day_hours[(teacher_id, day)] > teacher.max_hours_per_day:
+                    self.violations.append(ConstraintViolation(
+                        'external_teacher_daily_workload',
+                        'critical',
+                        f"Faculty {teacher.employee_id} exceeds daily workload across active timetables on {day}",
+                        {'class_session_id': session.id, 'teacher_id': teacher_id},
+                    ))
 
     def _check_session_coverage(
         self,
@@ -204,7 +258,7 @@ class OutputValidator:
                         'critical',
                         f"Subject {subject.code if subject else 'UNKNOWN'} in "
                         f"section {section.name if section else 'UNKNOWN'} not scheduled",
-                        {'class_session_id': session.id},
+                        {'class_session_id': session.id, 'section_id': session.section_id},
                     )
                 )
 
@@ -216,30 +270,139 @@ class OutputValidator:
         subjects_by_id: Dict[str, Subject],
         sections_by_id: Dict[str, Section],
     ) -> None:
-        required = defaultdict(int)
-        for s in class_sessions:
-            required[(s.subject_id, s.section_id)] += (s.duration_slots or 1)
-
-        scheduled = defaultdict(int)
+        theory_hours = defaultdict(int)
+        lab_hours_by_batch = defaultdict(int)
+        scheduled_session_ids = set()
         for placement in plan:
-            session = sessions_by_id.get(placement['class_session_id'])
+            session_id = placement.get('class_session_id')
+            session = sessions_by_id.get(session_id)
             if not session:
                 continue
-            scheduled[(session.subject_id, session.section_id)] += (placement.get('subject_hours') or session.duration_slots or 1)
+            scheduled_session_ids.add(session_id)
+            duration = max(1, int(session.duration_slots or 1))
+            batch = (placement.get('batch') or session.batch or '').strip().upper()
+            if batch or duration >= 2 or placement.get('is_lab'):
+                lab_hours_by_batch[(session.section_id, session.subject_id, batch)] += duration
+            else:
+                theory_hours[(session.section_id, session.subject_id)] += duration
 
-        for key, req_hours in required.items():
-            actual = scheduled.get(key, 0)
-            if actual < req_hours:
-                subject = subjects_by_id.get(key[0])
-                section = sections_by_id.get(key[1])
-                self.violations.append(
-                    ConstraintViolation(
-                        'frequency_mismatch',
+        for section_id, section in sections_by_id.items():
+            for subject in section.subjects or []:
+                try:
+                    required_theory = required_theory_hours(subject)
+                    required_lab = required_lab_hours(subject)
+                except ValueError as exc:
+                    self.violations.append(ConstraintViolation(
+                        'invalid_subject_hours',
                         'critical',
-                        f"Subject {subject.code if subject else '?'} in {section.name if section else '?'}: "
-                        f"required {req_hours}h, scheduled {actual}h",
-                    )
-                )
+                        str(exc),
+                        {'section_id': section_id, 'subject_id': subject.id},
+                    ))
+                    continue
+
+                subject_label = subject.code or subject.name
+                theory_key = (section_id, subject.id)
+                generated_theory = theory_hours[theory_key]
+                if generated_theory != required_theory:
+                    self.violations.append(ConstraintViolation(
+                        'theory_hours_mismatch',
+                        'critical',
+                        f"{subject_label} in {section.name}: required {required_theory} theory hours, generated {generated_theory}",
+                        {
+                            'section_id': section_id,
+                            'subject_id': subject.id,
+                            'required_hours': required_theory,
+                            'generated_hours': generated_theory,
+                            'missing_hours': max(0, required_theory - generated_theory),
+                        },
+                    ))
+
+                batches = [
+                    (batch.batch_code or '').strip().upper()
+                    for batch in (section.student_batches or [])
+                    if (batch.batch_code or '').strip()
+                ]
+                if required_lab and not batches:
+                    self.violations.append(ConstraintViolation(
+                        'missing_lab_batches',
+                        'critical',
+                        f"{subject_label} in {section.name}: required lab hours but no student batches are configured",
+                        {'section_id': section_id, 'subject_id': subject.id},
+                    ))
+                for batch in batches:
+                    lab_key = (section_id, subject.id, batch)
+                    generated_lab = lab_hours_by_batch[lab_key]
+                    if generated_lab != required_lab:
+                        self.violations.append(ConstraintViolation(
+                            'lab_hours_mismatch',
+                            'critical',
+                            f"{subject_label} in {section.name}, batch {batch}: required {required_lab} lab hours, generated {generated_lab}",
+                            {
+                                'section_id': section_id,
+                                'subject_id': subject.id,
+                                'batch': batch,
+                                'required_hours': required_lab,
+                                'generated_hours': generated_lab,
+                                'missing_hours': max(0, required_lab - generated_lab),
+                            },
+                        ))
+
+        for session in class_sessions:
+            if session.id not in scheduled_session_ids:
+                continue
+            subject = subjects_by_id.get(session.subject_id)
+            section = sections_by_id.get(session.section_id)
+            if not subject or not section or subject not in (section.subjects or []):
+                self.violations.append(ConstraintViolation(
+                    'unassigned_subject_session',
+                    'critical',
+                    f"Scheduled session {session.id} is not part of its section curriculum",
+                    {'class_session_id': session.id, 'section_id': session.section_id},
+                ))
+
+        for (section_id, subject_id, batch), generated in lab_hours_by_batch.items():
+            section = sections_by_id.get(section_id)
+            subject = subjects_by_id.get(subject_id)
+            if not batch or not section or batch not in {
+                (item.batch_code or '').strip().upper() for item in (section.student_batches or [])
+            }:
+                self.violations.append(ConstraintViolation(
+                    'invalid_lab_batch',
+                    'critical',
+                    f"Lab session for {subject.code if subject else subject_id} has unconfigured batch {batch or '(missing)'}",
+                    {'section_id': section_id, 'subject_id': subject_id, 'batch': batch},
+                ))
+                continue
+            if not subject or subject not in (section.subjects or []):
+                continue
+            try:
+                required_lab = required_lab_hours(subject)
+            except ValueError:
+                continue
+            if required_lab == 0 and generated:
+                self.violations.append(ConstraintViolation(
+                    'excess_lab_hours',
+                    'critical',
+                    f"{subject.code} in {section.name}, batch {batch}: generated {generated} lab hours but none are required",
+                    {'section_id': section_id, 'subject_id': subject_id, 'batch': batch},
+                ))
+
+        for (section_id, subject_id), generated in theory_hours.items():
+            section = sections_by_id.get(section_id)
+            subject = subjects_by_id.get(subject_id)
+            if not section or not subject or subject not in (section.subjects or []):
+                continue
+            try:
+                required_theory = required_theory_hours(subject)
+            except ValueError:
+                continue
+            if required_theory == 0 and generated:
+                self.violations.append(ConstraintViolation(
+                    'excess_theory_hours',
+                    'critical',
+                    f"{subject.code} in {section.name}: generated {generated} theory hours but none are required",
+                    {'section_id': section_id, 'subject_id': subject_id},
+                ))
 
     def _check_lab_constraints(
         self,
@@ -247,6 +410,8 @@ class OutputValidator:
         sessions_by_id: Dict[str, ClassSession],
         subjects_by_id: Dict[str, Subject],
         rooms_by_id: Dict[str, Room],
+        slot_index_by_id: Dict[str, int],
+        ordered_slots: List[TimeSlot],
     ) -> None:
         for placement in plan:
             session = sessions_by_id.get(placement['class_session_id'])
@@ -254,9 +419,17 @@ class OutputValidator:
                 continue
             subject = subjects_by_id.get(session.subject_id)
             is_lab = bool(placement.get('is_lab')) or (session.duration_slots == 2)
-            if not is_lab and not (subject and getattr(subject, 'requires_lab', False) and not getattr(subject, 'theory_hours', 0)):
-                continue
             if not is_lab:
+                room = rooms_by_id.get(placement.get('room_id'))
+                if room and (room.room_type or '').lower() == 'lab':
+                    self.violations.append(
+                        ConstraintViolation(
+                            'wrong_room_type',
+                            'critical',
+                            f"Theory {subject.code if subject else '?'} assigned to lab room {room.room_number}",
+                            {'class_session_id': session.id, 'section_id': session.section_id},
+                        )
+                    )
                 continue
 
             if session.duration_slots != 2:
@@ -265,26 +438,38 @@ class OutputValidator:
                         'lab_duration_error',
                         'critical',
                         f"Lab {subject.code if subject else '?'}: has {session.duration_slots}h, need 2h",
-                        {'class_session_id': session.id},
+                        {'class_session_id': session.id, 'section_id': session.section_id},
                     )
                 )
-            if not placement.get('batch'):
+            occupied = _expand_occupied_slots(
+                placement.get('time_slot_id'), session.duration_slots or 2, slot_index_by_id, ordered_slots
+            )
+            if len(occupied) != 2 or occupied[0].end_time != occupied[1].start_time:
+                self.violations.append(
+                    ConstraintViolation(
+                        'lab_non_contiguous',
+                        'critical',
+                        f"Lab {subject.code if subject else '?'} does not occupy 2 continuous periods",
+                        {'class_session_id': session.id, 'section_id': session.section_id},
+                    )
+                )
+            if not (placement.get('batch') or '').strip():
                 self.violations.append(
                     ConstraintViolation(
                         'missing_batch',
                         'critical',
                         f"Lab {subject.code if subject else '?'}: missing batch information",
-                        {'class_session_id': session.id},
+                        {'class_session_id': session.id, 'section_id': session.section_id},
                     )
                 )
             room = rooms_by_id.get(placement.get('room_id'))
-            if room and room.room_type != 'lab':
+            if not room or (room.room_type or '').lower() != 'lab':
                 self.violations.append(
                     ConstraintViolation(
                         'wrong_room_type',
                         'critical',
-                        f"Lab {subject.code if subject else '?'} assigned to non-lab room {room.room_number}",
-                        {'class_session_id': session.id},
+                        f"Lab {subject.code if subject else '?'} assigned to non-lab room {room.room_number if room else '?'}",
+                        {'class_session_id': session.id, 'section_id': session.section_id},
                     )
                 )
 
@@ -319,7 +504,7 @@ class OutputValidator:
                                 'faculty_clash',
                                 'critical',
                                 f"Faculty {tname}{label} double-booked on {day}",
-                                {'class_session_id': placement['class_session_id'], 'teacher_id': tid},
+                                {'class_session_id': placement['class_session_id'], 'teacher_id': tid, 'section_id': placement.get('section_id')},
                             )
                         )
                     else:
@@ -334,12 +519,15 @@ class OutputValidator:
         ordered_slots: List[TimeSlot],
     ) -> None:
         room_slots = set()
+        room_num_slots = set()
         for placement in plan:
             room_id = placement.get('room_id')
             day = placement.get('day')
             time_slot_id = placement.get('time_slot_id')
             if not room_id or not day or not time_slot_id:
                 continue
+            room = rooms_by_id.get(room_id)
+            room_num = (room.room_number or '').strip().upper() if room else ''
             session = sessions_by_id.get(placement['class_session_id'])
             duration = session.duration_slots if session else (placement.get('subject_hours') or 1)
             occupied = _expand_occupied_slots(time_slot_id, duration, slot_index_by_id, ordered_slots)
@@ -347,18 +535,20 @@ class OutputValidator:
 
             for sid in slot_ids:
                 key = (room_id, day, sid)
-                if key in room_slots:
-                    room = rooms_by_id.get(room_id)
+                nkey = (room_num, day, sid) if room_num else None
+                if key in room_slots or (nkey and nkey in room_num_slots):
                     self.violations.append(
                         ConstraintViolation(
                             'room_clash',
                             'critical',
                             f"Room {room.room_number if room else '?'} double-booked on {day}",
-                            {'class_session_id': placement['class_session_id']},
+                            {'class_session_id': placement['class_session_id'], 'section_id': placement.get('section_id')},
                         )
                     )
                 else:
                     room_slots.add(key)
+                    if nkey:
+                        room_num_slots.add(nkey)
 
     def _check_batch_section_clashes(
         self,
@@ -368,9 +558,8 @@ class OutputValidator:
         slot_index_by_id: Dict[str, int],
         ordered_slots: List[TimeSlot],
     ) -> None:
-        # Track full-section bookings and per-batch bookings separately:
-        # - Theory (batch == '') conflicts with any theory or batch of same section.
-        # - Different batches (B1, B2, B3) of same section MAY run in parallel!
+        # Full-section theory (batch == '') conflicts with BOTH full-section theory AND any batch lab!
+        # Distinct batches (B1, B2, B3) of the same section MAY run simultaneously.
         full_section_slots = set()
         batch_slots = set()
         any_batch_slots = set()
@@ -398,7 +587,7 @@ class OutputValidator:
                                 'batch_clash',
                                 'critical',
                                 f"Section {sec_name} double-scheduled on {day}",
-                                {'class_session_id': placement['class_session_id']},
+                                {'class_session_id': placement['class_session_id'], 'section_id': section_id},
                             )
                         )
                     full_section_slots.add((section_id, day, sid))
@@ -409,7 +598,7 @@ class OutputValidator:
                                 'batch_clash',
                                 'critical',
                                 f"Section {sec_name} batch {batch} double-scheduled on {day}",
-                                {'class_session_id': placement['class_session_id']},
+                                {'class_session_id': placement['class_session_id'], 'section_id': section_id},
                             )
                         )
                     batch_slots.add((section_id, batch, day, sid))
@@ -447,7 +636,7 @@ class OutputValidator:
                             'critical',
                             f"Class scheduled during {break_info['name']} "
                             f"({b_start.strftime('%H:%M')}-{b_end.strftime('%H:%M')})",
-                            {'class_session_id': placement['class_session_id']},
+                            {'class_session_id': placement['class_session_id'], 'section_id': placement.get('section_id')},
                         )
                     )
 
@@ -468,6 +657,7 @@ class OutputValidator:
                         'missing_subject_code',
                         'critical',
                         f"Subject {subject.name if subject else '?'} has no code",
+                        {'section_id': session.section_id},
                     )
                 )
 
@@ -490,11 +680,232 @@ class OutputValidator:
                         'missing_faculty',
                         'critical',
                         f"Subject {subject.code if subject else '?'}: no faculty assigned",
+                        {'class_session_id': session.id, 'section_id': session.section_id},
                     )
                 )
             elif teacher_id not in teachers_by_id:
                 self.violations.append(
-                    ConstraintViolation('invalid_faculty', 'critical', f"Invalid faculty ID: {teacher_id}")
+                    ConstraintViolation(
+                        'invalid_faculty',
+                        'critical',
+                        f"Invalid faculty ID: {teacher_id}",
+                        {'class_session_id': session.id, 'section_id': session.section_id},
+                    )
+                )
+
+    def _check_consistent_theory_faculty(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        subjects_by_id: Dict[str, Subject],
+        sections_by_id: Dict[str, Section],
+    ) -> None:
+        theory_teachers: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+        for placement in plan:
+            if placement.get('is_lab'):
+                continue
+            session = sessions_by_id.get(placement['class_session_id'])
+            if not session or not placement.get('teacher_id'):
+                continue
+            theory_teachers[(session.section_id, session.subject_id)].add(placement['teacher_id'])
+        for (sec_id, subj_id), tids in theory_teachers.items():
+            if len(tids) > 1:
+                subj = subjects_by_id.get(subj_id)
+                sec = sections_by_id.get(sec_id)
+                self.violations.append(
+                    ConstraintViolation(
+                        'inconsistent_theory_faculty',
+                        'critical',
+                        f"Subject {subj.code if subj else '?'} in {sec.name if sec else '?'} assigned to multiple theory faculty",
+                        {'section_id': sec_id, 'subject_id': subj_id},
+                    )
+                )
+
+    def _check_room_capacity(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        subjects_by_id: Dict[str, Subject],
+        rooms_by_id: Dict[str, Room],
+        sections_by_id: Dict[str, Section],
+    ) -> None:
+        for placement in plan:
+            session = sessions_by_id.get(placement.get('class_session_id'))
+            if not session:
+                continue
+            room = rooms_by_id.get(placement.get('room_id'))
+            section = sections_by_id.get(session.section_id)
+            batch = (placement.get('batch') or '').strip()
+            required_capacity = section.student_count or 0 if section else 0
+            if batch and section:
+                batch_count = len(section.student_batches or []) or 3
+                required_capacity = math.ceil((section.student_count or 0) / max(1, batch_count))
+            if room and section and (room.capacity or 0) < required_capacity:
+                subject = subjects_by_id.get(session.subject_id)
+                self.violations.append(
+                    ConstraintViolation(
+                        'room_capacity',
+                        'critical',
+                        f"Room {room.room_number} capacity {room.capacity} is below required size "
+                        f"{required_capacity} for {subject.code if subject else 'subject'}",
+                        {'class_session_id': session.id, 'room_id': room.id, 'section_id': session.section_id},
+                    )
+                )
+
+    def _check_room_availability(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        rooms_by_id: Dict[str, Room],
+    ) -> None:
+        for placement in plan:
+            room = rooms_by_id.get(placement.get('room_id'))
+            day = placement.get('day') or ''
+            if not room:
+                continue
+            records = getattr(room, 'available_slots', None) or []
+            day_records = [r for r in records if (r.day_of_week or '').lower() == day.lower()]
+            if day_records and not any(bool(r.is_available) for r in day_records):
+                self.violations.append(
+                    ConstraintViolation(
+                        'room_unavailable',
+                        'critical',
+                        f"Room {room.room_number} is unavailable on {day}",
+                        {'class_session_id': placement.get('class_session_id'), 'room_id': room.id},
+                    )
+                )
+
+    def _check_faculty_availability(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        subjects_by_id: Dict[str, Subject],
+        teachers_by_id: Dict[str, Teacher],
+        slot_index_by_id: Dict[str, int],
+        ordered_slots: List[TimeSlot],
+    ) -> None:
+        for placement in plan:
+            session = sessions_by_id.get(placement.get('class_session_id'))
+            if not session:
+                continue
+            subject = subjects_by_id.get(session.subject_id)
+            duration = session.duration_slots or 1
+            occupied = _expand_occupied_slots(
+                placement.get('time_slot_id'), duration, slot_index_by_id, ordered_slots
+            )
+            occupied = occupied or ([ordered_slots[slot_index_by_id[placement['time_slot_id']]]]
+                                    if placement.get('time_slot_id') in slot_index_by_id else [])
+
+            for tid in (placement.get('teacher_id'), placement.get('secondary_teacher_id')):
+                if not tid:
+                    continue
+                teacher = teachers_by_id.get(tid)
+                if not teacher:
+                    continue
+                if getattr(teacher, 'is_on_leave', False):
+                    self.violations.append(
+                        ConstraintViolation(
+                            'faculty_leave',
+                            'critical',
+                            f"Faculty {teacher.user.first_name if teacher.user else tid} is on leave",
+                            {'class_session_id': session.id, 'teacher_id': tid, 'section_id': session.section_id},
+                        )
+                    )
+                if subject and getattr(subject, 'teachers', None):
+                    if not any(s.id == subject.id for s in (teacher.subjects or [])):
+                        self.violations.append(
+                            ConstraintViolation(
+                                'faculty_eligibility',
+                                'critical',
+                                f"Faculty is not eligible to teach {subject.code}",
+                                {'class_session_id': session.id, 'teacher_id': tid, 'subject_id': subject.id, 'section_id': session.section_id},
+                            )
+                        )
+                for ts in occupied:
+                    for unavailable in (teacher.unavailable_slots or []):
+                        if (unavailable.day_of_week or '').lower() == (placement.get('day') or '').lower():
+                            if unavailable.start_time < ts.end_time and unavailable.end_time > ts.start_time:
+                                self.violations.append(
+                                    ConstraintViolation(
+                                        'faculty_unavailable',
+                                        'critical',
+                                        f"Faculty unavailable at {ts.start_time.strftime('%H:%M')}",
+                                        {'class_session_id': session.id, 'teacher_id': tid, 'section_id': session.section_id},
+                                    )
+                                )
+
+    def _check_working_day_distribution(self, plan: List[Dict], sections_by_id: Dict[str, Section]) -> None:
+        section_days = defaultdict(set)
+        for placement in plan:
+            section_id = placement.get('section_id')
+            day = placement.get('day')
+            if section_id and day in WEEKDAYS:
+                section_days[section_id].add(day)
+
+        for section_id, section in sections_by_id.items():
+            scheduled_days = section_days.get(section_id, set())
+            missing_days = [day for day in WEEKDAYS if day not in scheduled_days]
+            if missing_days:
+                self.violations.append(
+                    ConstraintViolation(
+                        'missing_working_day',
+                        'critical',
+                        f"Section {section.name if section else section_id} has no sessions on: {', '.join(missing_days)}",
+                        {'section_id': section_id, 'missing_days': missing_days},
+                    )
+                )
+
+    def _check_subject_continuity(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        subjects_by_id: Dict[str, Subject],
+        sections_by_id: Dict[str, Section],
+    ) -> None:
+        section_subject_days = defaultdict(list)
+        theory_day_count = defaultdict(int)
+        for placement in plan:
+            session = sessions_by_id.get(placement.get('class_session_id'))
+            if not session:
+                continue
+            day = placement.get('day')
+            is_lab = bool(placement.get('is_lab')) or (session.duration_slots or 1) >= 2
+            if not is_lab:
+                section_subject_days[(session.section_id, session.subject_id)].append(day)
+                theory_day_count[(session.section_id, session.subject_id, day)] += (session.duration_slots or 1)
+
+        for (section_id, subject_id, day), count in theory_day_count.items():
+            subj = subjects_by_id.get(subject_id)
+            daily_limit = max(2, project_daily_theory_limit(subj)) if is_project_subject(subj) else 2
+            if count > daily_limit:
+                sec = sections_by_id.get(section_id)
+                self.violations.append(
+                    ConstraintViolation(
+                        'excess_daily_subject_hours',
+                        'critical',
+                        f"{subj.code if subj else '?'} in {sec.name if sec else '?'} has {count}h on {day} (max {daily_limit}h)",
+                        {'section_id': section_id, 'subject_id': subject_id, 'day': day, 'max_hours': daily_limit},
+                    )
+                )
+
+        day_index = {day: i for i, day in enumerate(WEEKDAYS)}
+        for (section_id, subject_id), days in section_subject_days.items():
+            unique_days = sorted({d for d in days if d in day_index}, key=day_index.get)
+            adj_pairs = sum(
+                1 for prev, curr in zip(unique_days, unique_days[1:])
+                if day_index[curr] == day_index[prev] + 1
+            )
+            allowed_adj = 2 if len(days) >= 4 else 0
+            if adj_pairs > allowed_adj:
+                subj = subjects_by_id.get(subject_id)
+                sec = sections_by_id.get(section_id)
+                self.violations.append(
+                    ConstraintViolation(
+                        'consecutive_subject_days',
+                        'warning',
+                        f"Subject {subj.code if subj else subject_id} in {sec.name if sec else section_id} has unnecessary consecutive-day repetition",
+                        {'section_id': section_id, 'subject_id': subject_id},
+                    )
                 )
 
     def _check_teacher_workload(
@@ -512,13 +923,12 @@ class OutputValidator:
                 continue
             hours = int(placement.get('subject_hours') or session.duration_slots or 1)
             day = placement.get('day')
-            teacher_ids = [placement.get('teacher_id')]
-            if placement.get('secondary_teacher_id'):
-                teacher_ids.append(placement.get('secondary_teacher_id'))
+            teacher_ids = []
+            for tid in (placement.get('teacher_id'), placement.get('secondary_teacher_id')):
+                if tid and tid not in teacher_ids:
+                    teacher_ids.append(tid)
 
             for tid in teacher_ids:
-                if not tid:
-                    continue
                 teacher = teachers_by_id.get(tid)
                 if not teacher:
                     continue
@@ -530,7 +940,7 @@ class OutputValidator:
                     self.violations.append(
                         ConstraintViolation(
                             'teacher_weekly_workload',
-                            'warning',
+                            'critical',
                             f"Teacher {tname} exceeds weekly workload: {teacher_week_loads[tid]}h > {teacher.max_hours_per_week}h",
                             {'teacher_id': tid, 'hours': teacher_week_loads[tid], 'limit': teacher.max_hours_per_week},
                         )
@@ -541,7 +951,7 @@ class OutputValidator:
                     self.violations.append(
                         ConstraintViolation(
                             'teacher_daily_workload',
-                            'warning',
+                            'critical',
                             f"Teacher {tname} exceeds daily workload on {day}: {teacher_day_loads[(tid, day)]}h > {teacher.max_hours_per_day}h",
                             {'teacher_id': tid, 'day': day, 'hours': teacher_day_loads[(tid, day)], 'limit': teacher.max_hours_per_day},
                         )
@@ -559,21 +969,23 @@ class OutputValidator:
 
 
 class TimetableGenerator:
-    """Constraint-guided timetable generator with parallel lab batches & smart room/faculty allotment."""
+    """Ontology-guided hybrid Backtracking + Genetic Algorithm timetable generator."""
 
     def __init__(self, institution_id: str, semester_id: str, owl_file_path: str = None):
         self.institution_id = institution_id
         self.semester_id = semester_id
         self.ontology_engine = OntologyEngine(institution_id, owl_file_path)
-        self.day_order = WEEKDAYS
+        self.day_order = list(WEEKDAYS)
         self.max_attempts = MAX_SCHEDULING_ATTEMPTS
-        self.validator = OutputValidator(institution_id, semester_id)
+        self.validator = OutputValidator(institution_id, semester_id, self.ontology_engine)
+        self.fitness_evaluator = FitnessEvaluator(self.ontology_engine)
         self.ml_guide = SchedulingMLGuide()
         self._session_teacher_candidates: Dict[str, List[str]] = {}
         self._section_home_rooms: Dict[str, str] = {}
 
     def generate(self, num_solutions: int = 1) -> List[Dict]:
-        """Generate valid timetable(s) with complete validation."""
+        """Generate valid, optimized timetable solution(s) with complete validation reports."""
+        num_solutions = max(1, min(int(num_solutions or 1), 5))
         semester = Semester.query.get(self.semester_id)
         if not semester:
             raise ValueError('Semester not found')
@@ -589,7 +1001,8 @@ class TimetableGenerator:
             is_active=True,
         ).order_by(TimeSlot.slot_order).all()
         atomic_slots = _filter_atomic_slots(all_time_slots)
-        rooms = Room.query.filter_by(institution_id=self.institution_id).order_by(Room.room_number).all()
+        raw_rooms = Room.query.filter_by(institution_id=self.institution_id).order_by(Room.room_number).all()
+        rooms = _deduplicate_physical_rooms(raw_rooms)
         teachers = Teacher.query.join(Teacher.department).filter(
             Department.institution_id == self.institution_id
         ).all()
@@ -601,6 +1014,7 @@ class TimetableGenerator:
 
         external_allocs = self._load_other_active_allocations(atomic_slots)
         self._external_used_rooms = external_allocs[0]
+        self._external_used_room_numbers = external_allocs[5]
         self._external_used_teachers = external_allocs[1]
         self._external_home_rooms = external_allocs[2]
         self._external_teacher_week_hours = external_allocs[3]
@@ -610,41 +1024,142 @@ class TimetableGenerator:
         if not class_sessions:
             raise ValueError('No class sessions prepared for generation.')
 
+        subjects = Subject.query.filter(Subject.id.in_({cs.subject_id for cs in class_sessions})).all()
         caches = {
-            'subjects_by_id': {
-                s.id: s for s in Subject.query.filter(Subject.id.in_({cs.subject_id for cs in class_sessions})).all()
-            },
+            'subjects_by_id': {s.id: s for s in subjects},
             'sections_by_id': {sec.id: sec for sec in semester.sections},
-            'rooms_by_id': {r.id: r for r in rooms},
+            'rooms_by_id': {r.id: r for r in raw_rooms},
             'teachers_by_id': {t.id: t for t in teachers},
+            'slots_by_id': {ts.id: ts for ts in atomic_slots},
+            'atomic_slots': atomic_slots,
+            'external_allocations': (
+                external_allocs[0],
+                external_allocs[1],
+                external_allocs[3],
+                external_allocs[4],
+                external_allocs[5],
+            ),
         }
 
-        plan = None
-        violations: List[ConstraintViolation] = []
-        is_valid = False
+        # Run ontology-level resource validation
+        resource_check = self.ontology_engine.validate_resources(
+            class_sessions,
+            atomic_slots,
+            rooms,
+            teachers,
+            subjects_by_id=caches['subjects_by_id'],
+            sections_by_id=caches['sections_by_id'],
+        )
+        if not resource_check['valid']:
+            raise ValueError('Ontology resource validation failed: ' + '; '.join(resource_check['errors']))
 
-        for attempt in range(1, max(3, self.max_attempts) + 1):
-            logger.info('[CRT] Generation attempt %d/%d', attempt, max(3, self.max_attempts))
-            plan = self._build_timetable_plan(
-                class_sessions,
-                atomic_slots,
-                rooms,
-                teachers,
-                caches,
-                attempt_seed=attempt,
+        self._soft_avoid_rooms = set()
+        self._soft_avoid_room_numbers = set()
+
+        # Generate diverse valid seed plans via backtracking:
+        # Mode 1: Full cross-semester room + teacher clash prevention
+        # Mode 2: Cross-semester teacher clash prevention only (when shared lab rooms across all
+        #         semesters exceed total institution weekly lab capacity, e.g. 62 > 60 blocks)
+        seed_plans: List[List[Dict]] = []
+        last_violations: List[ConstraintViolation] = []
+
+        def _collect_seed_plans() -> None:
+            for seed in range(1, max(4, num_solutions + 2)):
+                candidate_plan = self._build_timetable_plan(
+                    class_sessions,
+                    atomic_slots,
+                    rooms,
+                    teachers,
+                    caches,
+                    attempt_seed=seed,
+                )
+                if not candidate_plan:
+                    continue
+                is_valid, violations = self.validator.validate(candidate_plan, class_sessions, atomic_slots, caches=caches)
+                if is_valid:
+                    seed_plans.append(candidate_plan)
+                    if len(seed_plans) >= num_solutions:
+                        break
+                else:
+                    last_violations.extend(violations[:5])
+
+        _collect_seed_plans()
+
+        if seed_plans:
+            logger.info('[CRT] Generated %d valid backtracking seed(s) with strict active-timetable constraints', len(seed_plans))
+        elif self._external_used_rooms or self._external_used_room_numbers:
+            logger.warning(
+                '[CRT] Full cross-semester room+teacher blocking exhausted capacity; '
+                'retrying with cross-semester teacher clash prevention and soft room avoidance'
             )
-            if not plan:
-                logger.warning('[CRT] Attempt %d: Failed to build plan', attempt)
-                continue
-            is_valid, violations = self.validator.validate(plan, class_sessions, atomic_slots, caches=caches)
-            if is_valid:
-                logger.info('[CRT] SUCCESS: Generated valid timetable on attempt %d', attempt)
-                break
-            critical_count = sum(1 for v in violations if v.severity == 'critical')
-            logger.warning('[CRT] Attempt %d: %d critical violations found', attempt, critical_count)
+            self._soft_avoid_rooms = set(self._external_used_rooms)
+            self._soft_avoid_room_numbers = set(self._external_used_room_numbers)
+            self._external_used_rooms = set()
+            self._external_used_room_numbers = set()
+            caches['external_allocations'] = (
+                set(),
+                external_allocs[1],
+                external_allocs[3],
+                external_allocs[4],
+                set(),
+            )
+            _collect_seed_plans()
+            if seed_plans:
+                logger.info('[CRT] Generated %d seed(s) under Mode 2 (strict teacher + soft cross-semester room)', len(seed_plans))
+        else:
+            logger.warning('[CRT] No valid seed found while enforcing all active-timetable constraints')
 
-        if not is_valid or not plan:
-            error_msg = '; '.join([v.message for v in violations[:5]]) or 'No feasible schedule found'
+        if not seed_plans:
+            error_msg = '; '.join([v.message for v in last_violations[:5]]) or 'No feasible schedule found'
+            raise ValueError(f'Failed to generate valid timetable. Constraint violations: {error_msg}')
+
+        # Hybrid GA refinement: evolve seeded solutions to optimize 5-day balance, gaps,
+        # consecutive-day spread, teacher preferences, and lab room distribution.
+        ga_engine = GeneticAlgorithmEngine(
+            institution_id=self.institution_id,
+            population_size=max(16, len(seed_plans) * 4),
+            generations=25,
+            mutation_rate=0.25,
+            crossover_rate=0.75,
+            elite_ratio=0.25,
+            ontology_engine=self.ontology_engine,
+        )
+        ga_engine.initialize(
+            class_sessions=class_sessions,
+            time_slots=atomic_slots,
+            rooms=rooms,
+            teachers=teachers,
+            seed_plans=seed_plans,
+            subjects=subjects,
+            sections=list(semester.sections or []),
+            teacher_candidates_map=self._session_teacher_candidates,
+            section_home_rooms=self._section_home_rooms,
+        )
+        ga_engine.evolve()
+        top_chromosomes = ga_engine.get_top_solutions(count=max(num_solutions, 3), valid_only=True)
+
+        accepted_solutions: List[Tuple[List[Dict], float, List[ConstraintViolation]]] = []
+        seen_signatures = set()
+        candidate_plans = [c.to_plan() for c in top_chromosomes] + seed_plans
+        for cand_plan in candidate_plans:
+            is_valid, violations = self.validator.validate(cand_plan, class_sessions, atomic_slots, caches=caches)
+            if not is_valid:
+                continue
+            sig = tuple(sorted(
+                (p['class_session_id'], p['day'], p['time_slot_id'], p['room_id'], p['teacher_id'])
+                for p in cand_plan
+            ))
+            if sig in seen_signatures:
+                continue
+            seen_signatures.add(sig)
+            score = self._compute_fitness(cand_plan, class_sessions, caches=caches)
+            accepted_solutions.append((cand_plan, score, violations))
+
+        accepted_solutions.sort(key=lambda item: item[1], reverse=True)
+        accepted_solutions = accepted_solutions[:num_solutions]
+
+        if not accepted_solutions:
+            error_msg = '; '.join([v.message for v in last_violations[:5]]) or 'No valid schedule passed verification'
             raise ValueError(f'Failed to generate valid timetable. Constraint violations: {error_msg}')
 
         # Replace existing timetables for this semester
@@ -655,44 +1170,59 @@ class TimetableGenerator:
             db.session.delete(old)
         db.session.flush()
 
-        critical_violations = [v for v in violations if v.severity == 'critical']
-        timetable = Timetable(
-            id=str(uuid.uuid4()),
-            institution_id=self.institution_id,
-            semester_id=semester.id,
-            name=f'{semester.name} - Solution 1',
-            solution_number=1,
-            fitness_score=self._compute_fitness(plan, class_sessions),
-            constraint_violations=len(critical_violations),
-            is_active=True,
-        )
-        db.session.add(timetable)
-        db.session.flush()
+        formatted_results: List[Dict] = []
+        sessions_template_by_id = {cs.id: cs for cs in class_sessions}
 
-        timetable.placements = plan
-        timetable._violation_objects = violations
+        for sol_idx, (sol_plan, sol_score, sol_violations) in enumerate(accepted_solutions, start=1):
+            critical_violations = [v for v in sol_violations if v.severity == 'critical']
+            timetable = Timetable(
+                id=str(uuid.uuid4()),
+                institution_id=self.institution_id,
+                semester_id=semester.id,
+                name=f'{semester.name} - Solution {sol_idx}',
+                solution_number=sol_idx,
+                fitness_score=sol_score,
+                constraint_violations=len(critical_violations),
+                is_active=(sol_idx == 1),
+            )
+            db.session.add(timetable)
+            db.session.flush()
 
-        sessions_by_id = {cs.id: cs for cs in class_sessions}
-        for placement in plan:
-            session = sessions_by_id.get(placement['class_session_id'])
-            if not session:
-                continue
-            session.timetable_id = timetable.id
-            session.day_of_week = placement['day']
-            session.time_slot_id = placement['time_slot_id']
-            session.room_id = placement['room_id']
-            session.teacher_id = placement['teacher_id']
-            session.secondary_teacher_id = placement.get('secondary_teacher_id')
-            session.batch = placement.get('batch', '')
-            session.is_scheduled = True
-            db.session.add(session)
+            timetable.placements = sol_plan
+            timetable._violation_objects = sol_violations
+
+            for placement in sol_plan:
+                tmpl = sessions_template_by_id.get(placement['class_session_id'])
+                if not tmpl:
+                    continue
+                if sol_idx == 1:
+                    session = tmpl
+                else:
+                    session = ClassSession(
+                        id=str(uuid.uuid4()),
+                        subject_id=tmpl.subject_id,
+                        section_id=tmpl.section_id,
+                        duration_slots=tmpl.duration_slots,
+                    )
+                session.timetable_id = timetable.id
+                session.day_of_week = placement['day']
+                session.time_slot_id = placement['time_slot_id']
+                session.room_id = placement['room_id']
+                session.teacher_id = placement['teacher_id']
+                session.secondary_teacher_id = placement.get('secondary_teacher_id')
+                session.batch = placement.get('batch', '')
+                session.is_scheduled = True
+                db.session.add(session)
+
+            db.session.flush()
+            formatted_results.append(self._format_timetable(timetable, caches))
 
         db.session.commit()
-        logger.info('[CRT] Successfully saved timetable with %d sessions', len(plan))
-        return [self._format_timetable(timetable, caches)]
+        logger.info('[CRT] Successfully saved %d valid timetable solution(s) for %s', len(formatted_results), semester.name)
+        return formatted_results
 
     def _validate_generation_inputs(self, semester: Semester) -> Dict:
-        """Validate prerequisites without rejecting 0-hour activity courses."""
+        """Validate prerequisites strictly against DB ontology & resources."""
         errors = []
         warnings = []
 
@@ -703,23 +1233,7 @@ class TimetableGenerator:
         all_rooms = Room.query.filter_by(institution_id=self.institution_id).all()
         if not all_rooms:
             errors.append('No rooms configured for this institution')
-        lab_rooms = [r for r in all_rooms if r.room_type == 'lab']
-
-        for section in semester.sections:
-            if not section.subjects:
-                errors.append(f'Section "{section.name}" has no subjects')
-                continue
-            for subject in section.subjects:
-                if not subject.code:
-                    errors.append(f'Subject "{subject.name}" has no code')
-                total_h = (subject.hours_per_week or 0) + (getattr(subject, 'theory_hours', 0) or 0) + (getattr(subject, 'lab_hours', 0) or 0)
-                if total_h <= 0:
-                    # 0-hour activity/audit courses (e.g. NSS/PE/Yoga) are allowed and skipped during scheduling
-                    continue
-                if not subject.teachers:
-                    errors.append(f'Subject "{subject.code}" has no teachers')
-                if subject.requires_lab and not lab_rooms:
-                    errors.append(f'Lab subject "{subject.code}" requires lab rooms, but none are configured')
+        lab_rooms = [r for r in all_rooms if (r.room_type or '').lower() == 'lab']
 
         time_slots = TimeSlot.query.filter_by(institution_id=self.institution_id, is_active=True).all()
         if not time_slots:
@@ -733,13 +1247,59 @@ class TimetableGenerator:
         if not teachers:
             errors.append('No teachers available for this institution')
 
+        faculty_mappings = self._load_faculty_subject_mappings(teachers)
+        for section in semester.sections:
+            if not section.subjects:
+                errors.append(f'Section "{section.name}" has no subjects')
+                continue
+            for subject in section.subjects:
+                if not subject.code:
+                    errors.append(f'Subject "{subject.name}" has no code')
+                try:
+                    theory_hours = required_theory_hours(subject)
+                    lab_hours = required_lab_hours(subject)
+                except ValueError as exc:
+                    errors.append(str(exc))
+                    continue
+                if subject.requires_lab and not is_project_subject(subject) and getattr(subject, 'lab_hours', None) is None:
+                    errors.append(f'Lab subject "{subject.code}" has no configured lab hours')
+                if lab_hours % 2:
+                    errors.append(f'Lab subject "{subject.code}" must have an even number of hours for 2-hour sessions')
+                if lab_hours and not subject.requires_lab:
+                    errors.append(f'Subject "{subject.code}" has lab hours but is not marked as a lab subject')
+                if theory_hours == 0 and lab_hours == 0:
+                    continue
+                if lab_hours and not lab_rooms:
+                    errors.append(f'Lab subject "{subject.code}" requires lab rooms, but none are configured')
+                if lab_hours and not section.student_batches:
+                    errors.append(f'Section "{section.name}" has lab subjects but no student batches')
+
+                if subject.teachers:
+                    qualified_ids = {t.id for t in subject.teachers}
+                else:
+                    code = (subject.code or '').strip().upper()
+                    sec_name = (section.name or '').strip().upper()
+                    sec_short = sec_name.split('-')[-1].strip() if '-' in sec_name else sec_name
+                    mapped = (
+                        faculty_mappings.get((code, sec_name), [])
+                        or faculty_mappings.get((code, sec_short), [])
+                        or faculty_mappings.get((code, ''), [])
+                    )
+                    qualified_ids = {tid for tid, _ in mapped}
+                if not qualified_ids and is_project_subject(subject):
+                    # The supplied reference timetable marks project supervision as "All faculty".
+                    qualified_ids = {
+                        teacher.id for teacher in teachers
+                        if teacher.department_id == section.department_id
+                        and not getattr(teacher, 'is_on_leave', False)
+                    }
+                if not qualified_ids:
+                    errors.append(f'Subject "{subject.code}" has no teachers')
+
         return {'valid': len(errors) == 0, 'errors': errors, 'warnings': warnings}
 
     def _load_faculty_subject_mappings(self, teachers: List[Teacher]) -> Dict[Tuple[str, str], List[Tuple[str, str]]]:
-        """
-        Load section-aware faculty->subject mappings from WorkbookImportRecord (faculty_subject).
-        Returns {(SUBJECT_CODE, SECTION_NAME_OR_EMPTY): [(teacher_id, role), ...]}.
-        """
+        """Load section/role preferences from WorkbookImportRecord (faculty_subject)."""
         teacher_by_code = {}
         teacher_by_name = {}
         for t in teachers:
@@ -750,7 +1310,6 @@ class TimetableGenerator:
                 if full:
                     teacher_by_name[full] = t.id
 
-        import json
         mappings: Dict[Tuple[str, str], List[Tuple[str, str]]] = defaultdict(list)
         records = WorkbookImportRecord.query.filter_by(
             institution_id=self.institution_id,
@@ -781,12 +1340,10 @@ class TimetableGenerator:
     def _load_other_active_allocations(
         self,
         atomic_slots: List[TimeSlot],
-    ) -> Tuple[Set[Tuple[str, str, str]], Set[Tuple[str, str, str]], Set[str], Dict[str, int], Dict[Tuple[str, str], int]]:
-        """
-        Collect room, teacher, home-room, and workload usage from OTHER active timetables
-        in the same institution so generating one semester never creates cross-semester clashes.
-        """
+    ) -> Tuple[Set[Tuple[str, str, str]], Set[Tuple[str, str, str]], Set[str], Dict[str, int], Dict[Tuple[str, str], int], Set[Tuple[str, str, str]]]:
+        """Collect room, physical-room, teacher, home-room, and workload usage from OTHER active timetables."""
         used_rooms: Set[Tuple[str, str, str]] = set()
+        used_room_numbers: Set[Tuple[str, str, str]] = set()
         used_teachers: Set[Tuple[str, str, str]] = set()
         used_home_rooms: Set[str] = set()
         teacher_week_hours: Dict[str, int] = defaultdict(int)
@@ -799,7 +1356,7 @@ class TimetableGenerator:
             Timetable.semester_id != self.semester_id,
         ).all()
         if not other_timetables:
-            return used_rooms, used_teachers, used_home_rooms, teacher_week_hours, teacher_day_hours
+            return used_rooms, used_teachers, used_home_rooms, teacher_week_hours, teacher_day_hours, used_room_numbers
 
         tt_ids = [tt.id for tt in other_timetables]
         other_sessions = ClassSession.query.filter(
@@ -813,8 +1370,11 @@ class TimetableGenerator:
             occupied = _expand_occupied_slots(cs.time_slot_id, duration, slot_index_by_id, atomic_slots)
             slot_ids = [ts.id for ts in occupied] if occupied else [cs.time_slot_id]
             if cs.room_id:
+                room_num = (cs.room.room_number or '').strip().upper() if cs.room else ''
                 for sid in slot_ids:
                     used_rooms.add((cs.room_id, cs.day_of_week, sid))
+                    if room_num:
+                        used_room_numbers.add((room_num, cs.day_of_week, sid))
                 if duration == 1 and not (cs.batch or '').strip():
                     used_home_rooms.add(cs.room_id)
             for tid in (cs.teacher_id, cs.secondary_teacher_id):
@@ -824,7 +1384,7 @@ class TimetableGenerator:
                 teacher_day_hours[(tid, cs.day_of_week)] += duration
                 for sid in slot_ids:
                     used_teachers.add((tid, cs.day_of_week, sid))
-        return used_rooms, used_teachers, used_home_rooms, teacher_week_hours, teacher_day_hours
+        return used_rooms, used_teachers, used_home_rooms, teacher_week_hours, teacher_day_hours, used_room_numbers
 
     def _assign_home_rooms(
         self,
@@ -832,17 +1392,17 @@ class TimetableGenerator:
         rooms: List[Room],
         already_used_room_ids: Optional[Set[str]] = None,
     ) -> Dict[str, str]:
-        """Assign a dedicated home lecture room per section (preferring capacity match and avoiding rooms used by other active semesters)."""
+        """Assign a dedicated home lecture room per section (matching capacity & avoiding used rooms)."""
         lecture_rooms = sorted(
-            [r for r in rooms if r.room_type != 'lab'],
-            key=lambda r: (0 if r.room_type == 'lecture' else 1, r.room_number or ''),
+            [r for r in rooms if (r.room_type or '').lower() != 'lab'],
+            key=lambda r: (0 if (r.room_type or '').lower() == 'lecture' else 1, r.room_number or ''),
         )
         home_rooms: Dict[str, str] = {}
         if not lecture_rooms:
             return home_rooms
 
         used_room_ids: Set[str] = set(already_used_room_ids or set())
-        for idx, section in enumerate(sorted(sections, key=lambda s: s.name or '')):
+        for section in sorted(sections, key=lambda s: s.name or ''):
             cap_needed = section.student_count or 60
             candidates = [r for r in lecture_rooms if r.id not in used_room_ids and (r.capacity or 0) >= cap_needed]
             if not candidates:
@@ -860,10 +1420,7 @@ class TimetableGenerator:
         rooms: List[Room],
         teachers: List[Teacher],
     ) -> List[ClassSession]:
-        """
-        Prepare ALL required theory and lab sessions (for ALL batches) from live curriculum.
-        Uses section-specific faculty mappings and balances teacher load across sections.
-        """
+        """Prepare ALL required theory and lab sessions (for ALL batches) strictly respecting ontology eligibility."""
         sessions: List[ClassSession] = []
         self._session_teacher_candidates = {}
         self._section_home_rooms = self._assign_home_rooms(
@@ -872,70 +1429,73 @@ class TimetableGenerator:
             already_used_room_ids=getattr(self, '_external_home_rooms', set()),
         )
         faculty_mappings = self._load_faculty_subject_mappings(teachers)
-        teacher_assigned_hours: Dict[str, int] = defaultdict(int)
+        teacher_assigned_hours: Dict[str, int] = defaultdict(int, getattr(self, '_external_teacher_week_hours', {}))
+
+        def _eligible_pool(subject: Subject, section: Section) -> Tuple[List[str], List[Tuple[str, str]]]:
+            code = (subject.code or '').strip().upper()
+            sec_name = (section.name or '').strip().upper()
+            sec_short = sec_name.split('-')[-1].strip() if '-' in sec_name else sec_name
+            mapped = (
+                faculty_mappings.get((code, sec_name), [])
+                or faculty_mappings.get((code, sec_short), [])
+                or faculty_mappings.get((code, ''), [])
+            )
+            # Authoritative pool is subject.teachers (teacher_subject ontology relation).
+            # Only fall back to WorkbookImportRecord when subject.teachers is empty.
+            if subject.teachers:
+                pool_ids = [t.id for t in subject.teachers]
+            else:
+                pool_ids = list(dict.fromkeys(tid for tid, _ in mapped))
+            if not pool_ids and is_project_subject(subject):
+                # Project supervision is assigned from the department's faculty pool.
+                pool_ids = [
+                    teacher.id for teacher in teachers
+                    if teacher.department_id == section.department_id
+                    and not getattr(teacher, 'is_on_leave', False)
+                ]
+            return pool_ids, mapped
 
         def _pick_theory_teachers(subject: Subject, section: Section) -> List[str]:
-            code = (subject.code or '').strip().upper()
-            sec_name = (section.name or '').strip().upper()
-            sec_short = sec_name.split('-')[-1].strip() if '-' in sec_name else sec_name
-
-            # 1. Exact section mapping from faculty_subject
-            mapped = (
-                faculty_mappings.get((code, sec_name), [])
-                or faculty_mappings.get((code, sec_short), [])
-                or faculty_mappings.get((code, ''), [])
-            )
+            pool_ids, mapped = _eligible_pool(subject, section)
+            pool_set = set(pool_ids)
             theory_mapped = [
-                tid for tid, role in mapped if role in ('', 'theory', 'primary', 'lecture')
+                tid for tid, role in mapped
+                if tid in pool_set and role in ('', 'theory', 'primary', 'lecture')
             ]
-            pool_ids = [t.id for t in (subject.teachers or [])]
-            ordered_ids: List[str] = []
-            for tid in theory_mapped:
-                if tid not in ordered_ids:
-                    ordered_ids.append(tid)
-
-            # 2. Remaining qualified teachers sorted by lowest current load + ML score
-            remaining = [tid for tid in pool_ids if tid not in ordered_ids]
+            # Sort mapped and remaining by lowest current assigned hours so workload stays balanced
+            theory_mapped_unique = list(dict.fromkeys(theory_mapped))
+            theory_mapped_unique.sort(key=lambda tid: teacher_assigned_hours[tid])
+            remaining = [tid for tid in pool_ids if tid not in set(theory_mapped_unique)]
             remaining.sort(key=lambda tid: teacher_assigned_hours[tid])
-            ordered_ids.extend(remaining)
-            return ordered_ids
+            return theory_mapped_unique + remaining
 
         def _pick_lab_teachers(subject: Subject, section: Section) -> List[str]:
-            code = (subject.code or '').strip().upper()
-            sec_name = (section.name or '').strip().upper()
-            sec_short = sec_name.split('-')[-1].strip() if '-' in sec_name else sec_name
-
-            mapped = (
-                faculty_mappings.get((code, sec_name), [])
-                or faculty_mappings.get((code, sec_short), [])
-                or faculty_mappings.get((code, ''), [])
-            )
-            lab_mapped = [tid for tid, role in mapped if role in ('', 'lab', 'primary', 'secondary')]
-            pool_ids = [t.id for t in (subject.teachers or [])]
-            ordered_ids: List[str] = []
-            for tid in lab_mapped + sorted(pool_ids, key=lambda tid: teacher_assigned_hours[tid]):
-                if tid not in ordered_ids:
-                    ordered_ids.append(tid)
-            return ordered_ids
+            pool_ids, mapped = _eligible_pool(subject, section)
+            pool_set = set(pool_ids)
+            lab_mapped = [
+                tid for tid, role in mapped
+                if tid in pool_set and role in ('', 'lab', 'primary', 'secondary')
+            ]
+            lab_mapped_unique = list(dict.fromkeys(lab_mapped))
+            lab_mapped_unique.sort(key=lambda tid: teacher_assigned_hours[tid])
+            remaining = [tid for tid in pool_ids if tid not in set(lab_mapped_unique)]
+            remaining.sort(key=lambda tid: teacher_assigned_hours[tid])
+            return lab_mapped_unique + remaining
 
         for section in sorted(semester.sections or [], key=lambda s: s.name or ''):
             batches = sorted([b.batch_code for b in (section.student_batches or []) if b.batch_code])
-            if not batches:
-                batches = ['B1', 'B2', 'B3']
 
             for subject in sorted(section.subjects or [], key=lambda s: s.code or ''):
-                total_h = (subject.hours_per_week or 0) + (getattr(subject, 'theory_hours', 0) or 0) + (getattr(subject, 'lab_hours', 0) or 0)
-                if total_h <= 0 or not subject.teachers:
+                theory_sessions_needed = required_theory_hours(subject)
+                lab_hours = required_lab_hours(subject)
+                if theory_sessions_needed <= 0 and lab_hours <= 0:
                     continue
-
-                theory_hours = getattr(subject, 'theory_hours', None)
-                if theory_hours is None:
-                    theory_hours = 0 if getattr(subject, 'requires_lab', False) else (subject.hours_per_week or 0)
-                theory_sessions_needed = max(0, int(theory_hours or 0))
 
                 if theory_sessions_needed > 0:
                     candidates = _pick_theory_teachers(subject, section)
-                    primary_tid = candidates[0] if candidates else subject.teachers[0].id
+                    if not candidates:
+                        continue
+                    primary_tid = candidates[0]
                     teacher_assigned_hours[primary_tid] += theory_sessions_needed
                     for _ in range(theory_sessions_needed):
                         session = ClassSession(
@@ -951,28 +1511,22 @@ class TimetableGenerator:
                         sessions.append(session)
                         self._session_teacher_candidates[session.id] = candidates
 
-                if getattr(subject, 'requires_lab', False):
-                    lab_hours = getattr(subject, 'lab_hours', None)
-                    if lab_hours is None or lab_hours <= 0:
-                        lab_hours = 2
-                    labs_per_batch = max(1, math.ceil(int(lab_hours) / 2))
+                if lab_hours > 0:
+                    labs_per_batch = lab_hours // 2
                     lab_candidates = _pick_lab_teachers(subject, section)
+                    if not lab_candidates:
+                        continue
 
                     for batch_idx, batch in enumerate(batches):
                         for _ in range(labs_per_batch):
-                            primary_tid = lab_candidates[batch_idx % len(lab_candidates)] if lab_candidates else subject.teachers[0].id
-                            secondary_tid = None
-                            if len(lab_candidates) > 1:
-                                sec_cand = lab_candidates[(batch_idx + 1) % len(lab_candidates)]
-                                if sec_cand != primary_tid:
-                                    secondary_tid = sec_cand
+                            primary_tid = lab_candidates[batch_idx % len(lab_candidates)]
                             teacher_assigned_hours[primary_tid] += 2
                             session = ClassSession(
                                 id=str(uuid.uuid4()),
                                 subject_id=subject.id,
                                 section_id=section.id,
                                 teacher_id=primary_tid,
-                                secondary_teacher_id=secondary_tid,
+                                secondary_teacher_id=None,
                                 duration_slots=2,
                                 is_scheduled=False,
                                 batch=batch,
@@ -982,6 +1536,84 @@ class TimetableGenerator:
 
         logger.info('[CRT] Prepared %d total sessions for semester %s', len(sessions), semester.name)
         return sessions
+
+    def _build_lab_rounds(
+        self,
+        lab_sessions: List[ClassSession],
+        sections_by_id: Dict[str, Section],
+        subjects_by_id: Dict[str, Subject],
+        lab_rooms: List[Room],
+    ) -> List[List[ClassSession]]:
+        """
+        Group lab sessions into parallel batch rotation rounds following the RVITM pattern:
+        batches B1, B2, B3 attend DIFFERENT lab subjects simultaneously in each 2-hour block.
+        """
+        by_section_batch: Dict[str, Dict[str, List[ClassSession]]] = defaultdict(lambda: defaultdict(list))
+        for cs in lab_sessions:
+            by_section_batch[cs.section_id][(cs.batch or '').strip().upper()].append(cs)
+
+        all_rounds: List[List[ClassSession]] = []
+        for sec_id in sorted(by_section_batch.keys(), key=lambda sid: sections_by_id.get(sid).name if sections_by_id.get(sid) else ''):
+            batch_map = by_section_batch[sec_id]
+            batches = sorted(batch_map.keys())
+            for b in batches:
+                batch_map[b].sort(key=lambda s: subjects_by_id.get(s.subject_id).code if subjects_by_id.get(s.subject_id) else '')
+
+            max_rounds = max((len(v) for v in batch_map.values()), default=0)
+            for r in range(max_rounds):
+                raw_round: List[ClassSession] = []
+                for b_idx, b in enumerate(batches):
+                    blist = batch_map[b]
+                    if r >= len(blist):
+                        continue
+                    # Cyclic shift rotates subjects across batches (B1/B2/B3 take different labs in same round)
+                    pick_idx = (r + b_idx) % len(blist)
+                    raw_round.append(blist[pick_idx])
+
+                # Check if teacher pool & lab room count can support all sessions in raw_round simultaneously
+                # Group by subject_id within raw_round to ensure each subject has enough distinct teachers
+                by_subj: Dict[str, List[ClassSession]] = defaultdict(list)
+                for cs in raw_round:
+                    by_subj[cs.subject_id].append(cs)
+
+                can_run_together = len(raw_round) <= len(lab_rooms)
+                if can_run_together:
+                    for subj_sessions in by_subj.values():
+                        distinct_t = set()
+                        for cs in subj_sessions:
+                            distinct_t.update(self._session_teacher_candidates.get(cs.id) or [])
+                        if len(distinct_t) < len(subj_sessions):
+                            can_run_together = False
+                            break
+
+                if can_run_together:
+                    all_rounds.append(raw_round)
+                else:
+                    # Split into smaller conflict-free parallel sub-rounds
+                    remaining = list(raw_round)
+                    while remaining:
+                        sub: List[ClassSession] = []
+                        used_subj_counts: Dict[str, int] = defaultdict(int)
+                        leftover: List[ClassSession] = []
+                        for cs in remaining:
+                            distinct_t = len(set(self._session_teacher_candidates.get(cs.id) or []))
+                            if len(sub) < len(lab_rooms) and used_subj_counts[cs.subject_id] < max(1, distinct_t):
+                                sub.append(cs)
+                                used_subj_counts[cs.subject_id] += 1
+                            else:
+                                leftover.append(cs)
+                        if sub:
+                            all_rounds.append(sub)
+                        remaining = leftover
+
+        # MRV order: sections with more rounds and tighter teacher pools first
+        def _round_priority(rnd: List[ClassSession]) -> Tuple[int, int, str]:
+            min_t = min(len(self._session_teacher_candidates.get(cs.id) or []) for cs in rnd)
+            sec = sections_by_id.get(rnd[0].section_id)
+            return (-len(rnd), min_t, sec.name if sec else '')
+
+        all_rounds.sort(key=_round_priority)
+        return all_rounds
 
     def _build_timetable_plan(
         self,
@@ -993,157 +1625,149 @@ class TimetableGenerator:
         attempt_seed: int = 1,
     ) -> Optional[List[Dict]]:
         """
-        Build a valid timetable plan using constraint-guided MRV backtracking:
-        - Labs scheduled first (2 consecutive non-break slots, lab rooms only, parallel batches allowed)
-        - Theory scheduled into section home rooms (or balanced lecture rooms)
-        - Dynamically picks free qualified teachers when primary teacher is busy
+        Build a valid timetable plan using two-stage MRV backtracking:
+        1. Place RVITM parallel lab batch rounds across 2-hour non-break blocks.
+        2. Place theory sessions across all 5 working days with MRV backtracking.
         """
         subjects_by_id = caches['subjects_by_id']
         sections_by_id = caches['sections_by_id']
-        lecture_rooms = [r for r in rooms if r.room_type != 'lab']
-        lab_rooms = [r for r in rooms if r.room_type == 'lab']
+        teachers_by_id = caches.get('teachers_by_id') or {t.id: t for t in teachers}
+        lecture_rooms = [r for r in rooms if (r.room_type or '').lower() != 'lab']
+        lab_rooms = [r for r in rooms if (r.room_type or '').lower() == 'lab']
 
-        # Precompute non-overlapping 2-slot lab pairs (must be contiguous with no break in between)
         valid_lab_slot_indices = []
         idx = 0
         while idx < len(time_slots) - 1:
             s1, s2 = time_slots[idx], time_slots[idx + 1]
             if s1.end_time == s2.start_time and not self._is_break_time(s1) and not self._is_break_time(s2):
                 valid_lab_slot_indices.append(idx)
-                idx += 2  # keep lab blocks non-overlapping (e.g. 09-11, 11:20-13:20, 14-16)
+                idx += 2
             else:
                 idx += 1
 
         valid_theory_slot_indices = [
-            idx for idx, s in enumerate(time_slots) if not self._is_break_time(s)
+            i for i, s in enumerate(time_slots) if not self._is_break_time(s)
         ]
+        slot_idx_map = {ts.id: i for i, ts in enumerate(time_slots)}
+        day_index = {d: i for i, d in enumerate(self.day_order)}
 
-        # Group lab sessions into parallel batch rounds per section so B1, B2, B3
-        # run concurrently in the same 2-hour block (saving 20+ hours/week per section).
         rng = random.Random(attempt_seed * 7919)
         lab_sessions = [cs for cs in class_sessions if cs.duration_slots == 2]
-        theory_sessions = [cs for cs in class_sessions if cs.duration_slots != 2]
-
-        # Build parallel lab rounds per section
-        labs_by_section_batch: Dict[str, Dict[str, List[ClassSession]]] = defaultdict(lambda: defaultdict(list))
-        for cs in lab_sessions:
-            labs_by_section_batch[cs.section_id][(cs.batch or '').strip().upper()].append(cs)
-
-        ordered_labs: List[ClassSession] = []
-        round_of_session: Dict[str, Tuple[str, int]] = {}
-        round_sizes: Dict[Tuple[str, int], int] = defaultdict(int)
-        for sec_id in sorted(labs_by_section_batch.keys()):
-            batch_map = labs_by_section_batch[sec_id]
-            batches = sorted(batch_map.keys())
-            for b in batches:
-                batch_map[b].sort(key=lambda s: subjects_by_id.get(s.subject_id).code if subjects_by_id.get(s.subject_id) else '')
-            max_rounds = max((len(v) for v in batch_map.values()), default=0)
-            for r in range(max_rounds):
-                for b_idx, b in enumerate(batches):
-                    blist = batch_map[b]
-                    if not blist:
-                        continue
-                    # Cyclic shift so B1, B2, B3 take different subjects in the same round
-                    pick_idx = (r + b_idx) % len(blist) if r < len(blist) else None
-                    if pick_idx is not None:
-                        chosen = blist[pick_idx]
-                        ordered_labs.append(chosen)
-                        round_of_session[chosen.id] = (sec_id, r)
-                        round_sizes[(sec_id, r)] += 1
-
-        # Deduplicate in case cyclic pick overlapped (it won't since (r + b_idx) % len is bijective over r)
-        seen_lab_ids = set()
-        dedup_labs = []
-        for cs in ordered_labs:
-            if cs.id not in seen_lab_ids:
-                seen_lab_ids.add(cs.id)
-                dedup_labs.append(cs)
-        for cs in lab_sessions:
-            if cs.id not in seen_lab_ids:
-                dedup_labs.append(cs)
-
-        theory_sessions.sort(
-            key=lambda cs: (
-                len(self._session_teacher_candidates.get(cs.id) or ([cs.teacher_id] if cs.teacher_id else [])),
-                sections_by_id.get(cs.section_id).name if sections_by_id.get(cs.section_id) else '',
-                subjects_by_id.get(cs.subject_id).code if subjects_by_id.get(cs.subject_id) else '',
-                rng.random() if attempt_seed > 1 else 0.0,
-            )
+        theory_sessions = self._interleave_theory_sessions(
+            [cs for cs in class_sessions if cs.duration_slots != 2],
+            sections_by_id,
+            subjects_by_id,
         )
-        ordered = dedup_labs + theory_sessions
+
+        lab_rounds = self._build_lab_rounds(lab_sessions, sections_by_id, subjects_by_id, lab_rooms)
 
         placements: List[Dict] = []
         used_rooms: Set[Tuple[str, str, str]] = set(getattr(self, '_external_used_rooms', set()))
+        used_room_numbers: Set[Tuple[str, str, str]] = set(getattr(self, '_external_used_room_numbers', set()))
         used_teachers: Set[Tuple[str, str, str]] = set(getattr(self, '_external_used_teachers', set()))
         teacher_week_hours: Dict[str, int] = defaultdict(int, getattr(self, '_external_teacher_week_hours', {}))
         teacher_day_hours: Dict[Tuple[str, str], int] = defaultdict(int, getattr(self, '_external_teacher_day_hours', {}))
-        teachers_by_id = caches.get('teachers_by_id') or {t.id: t for t in teachers}
         used_full_section: Set[Tuple[str, str, str]] = set()
         used_batch_section: Set[Tuple[str, str, str, str]] = set()
         used_any_batch_section: Set[Tuple[str, str, str]] = set()
-        used_lab_subject_slot: Set[Tuple[str, str, str, str]] = set()
-        round_slot_choice: Dict[Tuple[str, int], Tuple[str, str]] = {}
         theory_teacher_lock: Dict[Tuple[str, str], str] = {}
+        soft_avoid_rooms = getattr(self, '_soft_avoid_rooms', set())
+        soft_avoid_room_numbers = getattr(self, '_soft_avoid_room_numbers', set())
         room_usage_count: Dict[str, int] = defaultdict(int)
         section_subject_day_count: Dict[Tuple[str, str, str], int] = defaultdict(int)
-        nodes_visited = 0
-        max_nodes = 50000
+        section_day_period_count: Dict[Tuple[str, str], int] = defaultdict(int)
+        section_day_lab_blocks: Dict[Tuple[str, str], int] = defaultdict(int)
+        section_day_slot_indices: Dict[Tuple[str, str], Set[int]] = defaultdict(set)
 
-        def _within_limits(tid: str, day: str, add_hours: int) -> bool:
+        # Precompute total theory hours needed per (section, subject) and reserve capacity
+        # so Stage 1 (labs) never starves Stage 2 (theory locking) when shared teachers are tight.
+        theory_hours_remaining: Dict[Tuple[str, str], int] = defaultdict(int)
+        theory_cands_by_ss: Dict[Tuple[str, str], List[str]] = {}
+        for tsess in theory_sessions:
+            ss_key = (tsess.section_id, tsess.subject_id)
+            theory_hours_remaining[ss_key] += 1
+            if ss_key not in theory_cands_by_ss:
+                raw_cands = list(self._session_teacher_candidates.get(tsess.id) or ([tsess.teacher_id] if tsess.teacher_id else []))
+                theory_cands_by_ss[ss_key] = [
+                    tid for tid in raw_cands
+                    if (teachers_by_id.get(tid) is None or not getattr(teachers_by_id.get(tid), 'is_on_leave', False))
+                ]
+
+        sole_teacher_reserved_theory: Dict[str, int] = defaultdict(int)
+        multi_theory_requirements_by_pool: Dict[Tuple[str, ...], List[int]] = defaultdict(list)
+        for ss_key, hrs in theory_hours_remaining.items():
+            cands = theory_cands_by_ss.get(ss_key, [])
+            if len(cands) == 1:
+                sole_teacher_reserved_theory[cands[0]] += hrs
+            elif len(cands) > 1:
+                multi_theory_requirements_by_pool[tuple(sorted(cands))].append(hrs)
+
+        def _within_limits(tid: str, day: str, add_hours: int, reserve_theory: bool = False) -> bool:
             teacher = teachers_by_id.get(tid)
             if not teacher:
                 return True
-            if teacher.max_hours_per_week and (teacher_week_hours[tid] + add_hours) > teacher.max_hours_per_week:
+            reserved = sole_teacher_reserved_theory.get(tid, 0) if reserve_theory else 0
+            if teacher.max_hours_per_week and (teacher_week_hours[tid] + add_hours + reserved) > teacher.max_hours_per_week:
                 return False
             if teacher.max_hours_per_day and (teacher_day_hours[(tid, day)] + add_hours) > teacher.max_hours_per_day:
                 return False
             return True
 
-        def _select_free_teachers(session: ClassSession, day: str, needed_slots: List[TimeSlot], is_lab: bool) -> Optional[Tuple[str, Optional[str]]]:
-            if not is_lab and (session.section_id, session.subject_id) in theory_teacher_lock:
-                candidates = [theory_teacher_lock[(session.section_id, session.subject_id)]]
-            else:
-                candidates = self._session_teacher_candidates.get(session.id) or (
-                    [session.teacher_id] if session.teacher_id else []
-                )
-            add_hours = len(needed_slots)
-            free_primary = None
-            for tid in candidates:
-                if not any((tid, day, ts.id) in used_teachers for ts in needed_slots) and _within_limits(tid, day, add_hours):
-                    free_primary = tid
-                    break
-            if not free_primary:
-                for tid in candidates:
-                    if not any((tid, day, ts.id) in used_teachers for ts in needed_slots):
-                        free_primary = tid
-                        break
-            if not free_primary:
-                return None
-            return free_primary, None
+        def _theory_pools_feasible_with(extra_hours: Dict[str, int]) -> bool:
+            for pool_tids, block_hours_list in multi_theory_requirements_by_pool.items():
+                if not block_hours_list:
+                    continue
+                avail_per_t = []
+                for tid in pool_tids:
+                    t_obj = teachers_by_id.get(tid)
+                    if not t_obj or not t_obj.max_hours_per_week:
+                        avail_per_t.append(999)
+                    else:
+                        rem = t_obj.max_hours_per_week - teacher_week_hours[tid] - extra_hours.get(tid, 0) - sole_teacher_reserved_theory.get(tid, 0)
+                        avail_per_t.append(max(0, rem))
+                if sum(avail_per_t) < sum(block_hours_list):
+                    return False
+                # Verify whole-block locking feasibility using exact largest-block greedy fit
+                sorted_blocks = sorted(block_hours_list, reverse=True)
+                rem_list = list(avail_per_t)
+                for blk in sorted_blocks:
+                    # Pick teacher with smallest sufficient remaining capacity (best-fit)
+                    best_idx = -1
+                    best_rem = 10**9
+                    for i_r, r_val in enumerate(rem_list):
+                        if r_val >= blk and r_val < best_rem:
+                            best_rem = r_val
+                            best_idx = i_r
+                    if best_idx < 0:
+                        return False
+                    rem_list[best_idx] -= blk
+            return True
 
-        def _select_room(session: ClassSession, day: str, needed_slots: List[TimeSlot], is_lab: bool) -> Optional[Room]:
-            section = sections_by_id.get(session.section_id)
-            sec_students = (section.student_count if section and section.student_count else 60)
-            if is_lab:
-                num_batches = len(section.student_batches) if section and section.student_batches else 3
-                needed_cap = math.ceil(sec_students / max(1, num_batches))
-                pool = [r for r in lab_rooms if not any((r.id, day, ts.id) in used_rooms for ts in needed_slots)]
-                cap_ok = [r for r in pool if (r.capacity or 0) >= needed_cap]
-                candidates = cap_ok if cap_ok else pool
-                if not candidates:
-                    return None
-                return min(candidates, key=lambda r: (room_usage_count[r.id], r.room_number or ''))
-            else:
-                home_id = self._section_home_rooms.get(session.section_id)
-                pool = [r for r in lecture_rooms if not any((r.id, day, ts.id) in used_rooms for ts in needed_slots)]
-                cap_ok = [r for r in pool if (r.capacity or 0) >= sec_students]
-                candidates = cap_ok if cap_ok else pool
-                if not candidates:
-                    return None
-                for r in candidates:
-                    if r.id == home_id:
-                        return r
-                return min(candidates, key=lambda r: (0 if r.room_type == 'lecture' else 1, room_usage_count[r.id], r.room_number or ''))
+        def _teacher_available(teacher: Teacher, day: str, needed_slots: List[TimeSlot]) -> bool:
+            if not teacher or getattr(teacher, 'is_on_leave', False):
+                return False
+            for ts in needed_slots:
+                for us in (teacher.unavailable_slots or []):
+                    if (us.day_of_week or '').lower() == day.lower():
+                        if us.start_time < ts.end_time and us.end_time > ts.start_time:
+                            return False
+            return True
+
+        def _room_available(room: Room, day: str) -> bool:
+            records = getattr(room, 'available_slots', []) or []
+            if not records:
+                return True
+            day_records = [r for r in records if (r.day_of_week or '').lower() == day.lower()]
+            return not day_records or any(bool(r.is_available) for r in day_records)
+
+        def _room_is_free(room: Room, day: str, needed_slots: List[TimeSlot]) -> bool:
+            rnum = (room.room_number or '').strip().upper()
+            for ts in needed_slots:
+                if (room.id, day, ts.id) in used_rooms:
+                    return False
+                if rnum and (rnum, day, ts.id) in used_room_numbers:
+                    return False
+            return True
 
         def _section_conflict(session: ClassSession, day: str, needed_slots: List[TimeSlot]) -> bool:
             batch = (session.batch or '').strip().upper()
@@ -1158,164 +1782,515 @@ class TimetableGenerator:
                         return True
                     if (session.section_id, batch, day, ts.id) in used_batch_section:
                         return True
-                    if (session.section_id, session.subject_id, day, ts.id) in used_lab_subject_slot:
-                        return True
             return False
 
-        def backtrack(index: int) -> bool:
-            nonlocal nodes_visited
-            if index >= len(ordered):
+        # ------------------------------------------------------------------
+        # Stage 1: Backtracking over parallel lab rounds
+        # ------------------------------------------------------------------
+        if lab_rounds:
+            free_counts_per_block = []
+            for day in self.day_order:
+                for s_idx in valid_lab_slot_indices:
+                    needed_slots = [time_slots[s_idx], time_slots[s_idx + 1]]
+                    free_cnt = sum(
+                        1 for r in lab_rooms
+                        if _room_available(r, day) and _room_is_free(r, day, needed_slots)
+                    )
+                    if free_cnt > 0:
+                        free_counts_per_block.append(free_cnt)
+            if sum(len(rnd) for rnd in lab_rounds) > sum(free_counts_per_block):
+                logger.warning('[CRT] Lab rounds exceed available lab room-blocks in current scope')
+                return None
+            for k_size in {len(rnd) for rnd in lab_rounds if len(rnd) >= 2}:
+                if sum(1 for rnd in lab_rounds if len(rnd) >= k_size) > sum(c // k_size for c in free_counts_per_block):
+                    logger.warning('[CRT] Insufficient %d-room parallel blocks for lab rounds in current scope', k_size)
+                    return None
+
+        lab_nodes = 0
+        max_lab_nodes = 20000
+
+        def backtrack_labs(r_idx: int) -> bool:
+            nonlocal lab_nodes
+            if r_idx >= len(lab_rounds):
                 return True
-            nodes_visited += 1
-            if nodes_visited > max_nodes:
+            lab_nodes += 1
+            if lab_nodes > max_lab_nodes:
                 return False
 
-            session = ordered[index]
-            is_lab = session.duration_slots == 2
-            batch = (session.batch or '').strip().upper()
-            slot_indices = valid_lab_slot_indices if is_lab else valid_theory_slot_indices
+            rnd = lab_rounds[r_idx]
+            sec_id = rnd[0].section_id
+            section = sections_by_id.get(sec_id)
+            num_batches = len(section.student_batches) if section and section.student_batches else 3
+            needed_cap = math.ceil((section.student_count if section and section.student_count else 60) / max(1, num_batches))
 
-            # Build candidate (day, slot_idx) pairs sorted to spread subjects across days
-            # and align parallel lab batches on existing lab days/slots for the section
-            day_slot_options = []
-            round_key = round_of_session.get(session.id)
-            preferred_round_slot = round_slot_choice.get(round_key) if round_key else None
+            block_options = []
             for d_idx, day in enumerate(self.day_order):
-                same_day_subj = section_subject_day_count[(session.section_id, session.subject_id, day)]
-                for s_idx in slot_indices:
-                    needed = [time_slots[s_idx], time_slots[s_idx + 1]] if is_lab else [time_slots[s_idx]]
-                    # Strongly prefer the same (day, slot) chosen for this parallel lab round
-                    parallel_bonus = 0
-                    if preferred_round_slot == (day, needed[0].id):
-                        parallel_bonus = -10
-                    elif is_lab and (session.section_id, day, needed[0].id) in used_any_batch_section:
-                        parallel_bonus = -2
-                    day_slot_options.append((parallel_bonus, same_day_subj, (d_idx + attempt_seed) % len(self.day_order), s_idx, day, needed))
-
-            day_slot_options.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
-
-            for _, _, _, _, day, needed_slots in day_slot_options:
-                if _section_conflict(session, day, needed_slots):
-                    continue
-
-                if is_lab and round_key and round_key not in round_slot_choice:
-                    free_lab_count = sum(
-                        1 for r in lab_rooms
-                        if not any((r.id, day, ts.id) in used_rooms for ts in needed_slots)
-                    )
-                    if free_lab_count < round_sizes.get(round_key, 1):
+                labs_today = section_day_lab_blocks[(sec_id, day)]
+                for b_pos, s_idx in enumerate(valid_lab_slot_indices):
+                    needed_slots = [time_slots[s_idx], time_slots[s_idx + 1]]
+                    if any(_section_conflict(cs, day, needed_slots) for cs in rnd):
                         continue
+                    # Spread rounds across distinct days (labs_today == 0 first), minimize soft cross-semester
+                    # room overlap when Mode 2 is active, and rotate morning/afternoon blocks.
+                    ext_free_cnt = sum(
+                        1 for r in lab_rooms
+                        if _room_available(r, day) and _room_is_free(r, day, needed_slots)
+                        and not any(
+                            (r.id, day, ts.id) in soft_avoid_rooms
+                            or ((r.room_number or '').strip().upper(), day, ts.id) in soft_avoid_room_numbers
+                            for ts in needed_slots
+                        )
+                    )
+                    ext_shortfall = max(0, len(rnd) - ext_free_cnt)
+                    block_rot = abs(b_pos - ((d_idx + attempt_seed) % max(1, len(valid_lab_slot_indices))))
+                    block_options.append((
+                        labs_today,
+                        ext_shortfall,
+                        section_day_period_count[(sec_id, day)],
+                        block_rot,
+                        rng.random() if attempt_seed > 1 else (d_idx + attempt_seed) % 5,
+                        day,
+                        s_idx,
+                        needed_slots,
+                    ))
+            block_options.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
 
-                teacher_pair = _select_free_teachers(session, day, needed_slots, is_lab)
-                if not teacher_pair:
+            for _, _, _, _, _, day, s_idx, needed_slots in block_options:
+                # Match lab sessions in rnd to distinct teachers and distinct lab rooms while
+                # preserving Stage 2 theory locking capacity across shared faculty pools.
+                room_pools_per_session: List[List[Room]] = []
+                cand_lists_per_session: List[List[str]] = []
+                pre_feasible = True
+                for cs in rnd:
+                    rpool = [
+                        r for r in lab_rooms
+                        if _room_available(r, day)
+                        and _room_is_free(r, day, needed_slots)
+                        and (r.capacity or 0) >= needed_cap
+                    ]
+                    rpool.sort(key=lambda r: (
+                        1 if any(
+                            (r.id, day, ts.id) in soft_avoid_rooms
+                            or ((r.room_number or '').strip().upper(), day, ts.id) in soft_avoid_room_numbers
+                            for ts in needed_slots
+                        ) else 0,
+                        room_usage_count[r.id],
+                        rng.random() if attempt_seed > 1 else 0.0,
+                        r.room_number or '',
+                    ))
+                    cands = [
+                        tid for tid in (self._session_teacher_candidates.get(cs.id) or ([cs.teacher_id] if cs.teacher_id else []))
+                        if _teacher_available(teachers_by_id.get(tid), day, needed_slots)
+                        and not any((tid, day, ts.id) in used_teachers for ts in needed_slots)
+                        and _within_limits(tid, day, 2, reserve_theory=True)
+                    ]
+                    # Prefer teachers with more unreserved spare capacity so constrained theory teachers stay available
+                    cands.sort(key=lambda tid: (
+                        teacher_week_hours[tid] + sole_teacher_reserved_theory.get(tid, 0),
+                        teacher_day_hours[(tid, day)],
+                    ))
+                    if not rpool or not cands:
+                        pre_feasible = False
+                        break
+                    room_pools_per_session.append(rpool)
+                    cand_lists_per_session.append(cands)
+
+                if not pre_feasible:
                     continue
-                primary_tid, sec_tid = teacher_pair
 
-                room = _select_room(session, day, needed_slots, is_lab)
-                if not room:
+                chosen_teachers: List[str] = []
+                chosen_rooms: List[Room] = []
+                trial_tids: Set[str] = set()
+                trial_rids: Set[str] = set()
+                trial_rnums: Set[str] = set()
+                trial_extra_hrs: Dict[str, int] = defaultdict(int)
+
+                def _match_round(pos: int) -> bool:
+                    if pos >= len(rnd):
+                        return _theory_pools_feasible_with(trial_extra_hrs)
+                    picked_room = next(
+                        (
+                            r for r in room_pools_per_session[pos]
+                            if r.id not in trial_rids
+                            and (r.room_number or '').strip().upper() not in trial_rnums
+                        ),
+                        None,
+                    )
+                    if not picked_room:
+                        return False
+                    rnum_p = (picked_room.room_number or '').strip().upper()
+                    trial_rids.add(picked_room.id)
+                    if rnum_p:
+                        trial_rnums.add(rnum_p)
+                    chosen_rooms.append(picked_room)
+
+                    for tid in cand_lists_per_session[pos]:
+                        if tid in trial_tids:
+                            continue
+                        trial_tids.add(tid)
+                        trial_extra_hrs[tid] += 2
+                        chosen_teachers.append(tid)
+                        if _match_round(pos + 1):
+                            return True
+                        chosen_teachers.pop()
+                        trial_extra_hrs[tid] -= 2
+                        trial_tids.discard(tid)
+
+                    chosen_rooms.pop()
+                    trial_rids.discard(picked_room.id)
+                    if rnum_p:
+                        trial_rnums.discard(rnum_p)
+                    return False
+
+                if not _match_round(0):
                     continue
 
-                placement = {
-                    'class_session_id': session.id,
-                    'section_id': session.section_id,
-                    'day': day,
-                    'time_slot_id': needed_slots[0].id,
-                    'room_id': room.id,
-                    'teacher_id': primary_tid,
-                    'secondary_teacher_id': sec_tid,
-                    'batch': batch,
-                    'subject_hours': session.duration_slots or 1,
-                    'is_lab': is_lab,
-                }
+                # Commit round
+                added_placements = []
+                for cs, tid, room in zip(rnd, chosen_teachers, chosen_rooms):
+                    batch = (cs.batch or '').strip().upper()
+                    rnum = (room.room_number or '').strip().upper()
+                    teacher_week_hours[tid] += 2
+                    teacher_day_hours[(tid, day)] += 2
+                    room_usage_count[room.id] += 1
+                    for ts in needed_slots:
+                        used_teachers.add((tid, day, ts.id))
+                        used_rooms.add((room.id, day, ts.id))
+                        if rnum:
+                            used_room_numbers.add((rnum, day, ts.id))
+                        used_batch_section.add((cs.section_id, batch, day, ts.id))
+                        used_any_batch_section.add((cs.section_id, day, ts.id))
+                    p = {
+                        'class_session_id': cs.id,
+                        'section_id': cs.section_id,
+                        'day': day,
+                        'time_slot_id': needed_slots[0].id,
+                        'room_id': room.id,
+                        'teacher_id': tid,
+                        'secondary_teacher_id': None,
+                        'batch': batch,
+                        'subject_hours': 2,
+                        'is_lab': True,
+                    }
+                    placements.append(p)
+                    added_placements.append(p)
 
-                add_hours = len(needed_slots)
-                teacher_week_hours[primary_tid] += add_hours
-                teacher_day_hours[(primary_tid, day)] += add_hours
-                if sec_tid:
-                    teacher_week_hours[sec_tid] += add_hours
-                    teacher_day_hours[(sec_tid, day)] += add_hours
-                for ts in needed_slots:
-                    used_teachers.add((primary_tid, day, ts.id))
-                    if sec_tid:
-                        used_teachers.add((sec_tid, day, ts.id))
-                    used_rooms.add((room.id, day, ts.id))
-                    if not batch:
-                        used_full_section.add((session.section_id, day, ts.id))
-                    else:
-                        used_batch_section.add((session.section_id, batch, day, ts.id))
-                        used_any_batch_section.add((session.section_id, day, ts.id))
-                        used_lab_subject_slot.add((session.section_id, session.subject_id, day, ts.id))
-                room_usage_count[room.id] += 1
-                section_subject_day_count[(session.section_id, session.subject_id, day)] += 1
-                set_round_choice = False
-                if round_key and round_key not in round_slot_choice:
-                    round_slot_choice[round_key] = (day, needed_slots[0].id)
-                    set_round_choice = True
-                set_theory_lock = False
-                if not is_lab and (session.section_id, session.subject_id) not in theory_teacher_lock:
-                    theory_teacher_lock[(session.section_id, session.subject_id)] = primary_tid
-                    set_theory_lock = True
-                placements.append(placement)
+                # Parallel batch labs consume two section-wide hours, regardless of
+                # how many batches occupy separate rooms during the round.
+                section_day_period_count[(sec_id, day)] += 2
+                section_day_lab_blocks[(sec_id, day)] += 1
+                section_day_slot_indices[(sec_id, day)].update({s_idx, s_idx + 1})
 
-                if backtrack(index + 1):
+                if backtrack_labs(r_idx + 1):
                     return True
 
-                placements.pop()
-                teacher_week_hours[primary_tid] -= add_hours
-                teacher_day_hours[(primary_tid, day)] -= add_hours
-                if sec_tid:
-                    teacher_week_hours[sec_tid] -= add_hours
-                    teacher_day_hours[(sec_tid, day)] -= add_hours
-                if set_theory_lock:
-                    theory_teacher_lock.pop((session.section_id, session.subject_id), None)
-                if set_round_choice:
-                    round_slot_choice.pop(round_key, None)
-                room_usage_count[room.id] -= 1
-                section_subject_day_count[(session.section_id, session.subject_id, day)] -= 1
-                for ts in needed_slots:
-                    used_teachers.discard((primary_tid, day, ts.id))
-                    if sec_tid:
-                        used_teachers.discard((sec_tid, day, ts.id))
-                    used_rooms.discard((room.id, day, ts.id))
-                    if not batch:
-                        used_full_section.discard((session.section_id, day, ts.id))
-                    else:
-                        used_batch_section.discard((session.section_id, batch, day, ts.id))
-                        used_lab_subject_slot.discard((session.section_id, session.subject_id, day, ts.id))
-                        # Recompute any_batch_section for this slot if needed
+                # Undo round
+                section_day_lab_blocks[(sec_id, day)] -= 1
+                section_day_period_count[(sec_id, day)] -= 2
+                section_day_slot_indices[(sec_id, day)].difference_update({s_idx, s_idx + 1})
+                for _ in added_placements:
+                    placements.pop()
+                for cs, tid, room in zip(rnd, chosen_teachers, chosen_rooms):
+                    batch = (cs.batch or '').strip().upper()
+                    rnum = (room.room_number or '').strip().upper()
+                    teacher_week_hours[tid] -= 2
+                    teacher_day_hours[(tid, day)] -= 2
+                    room_usage_count[room.id] -= 1
+                    for ts in needed_slots:
+                        used_teachers.discard((tid, day, ts.id))
+                        used_rooms.discard((room.id, day, ts.id))
+                        if rnum:
+                            used_room_numbers.discard((rnum, day, ts.id))
+                        used_batch_section.discard((cs.section_id, batch, day, ts.id))
                         if not any(
-                            p['section_id'] == session.section_id and p['batch'] and p['day'] == day and p['time_slot_id'] == ts.id
+                            p['section_id'] == cs.section_id and p['batch'] and p['day'] == day
+                            and (p['time_slot_id'] == needed_slots[0].id)
                             for p in placements
                         ):
-                            used_any_batch_section.discard((session.section_id, day, ts.id))
+                            used_any_batch_section.discard((cs.section_id, day, ts.id))
 
             return False
 
-        if backtrack(0):
-            # Post-pass: attach free secondary lab teachers without blocking theory/primary slots
-            slot_idx_map = {ts.id: i for i, ts in enumerate(time_slots)}
-            for p in placements:
-                if not p.get('is_lab'):
+        if not backtrack_labs(0):
+            logger.warning('[CRT] Lab round backtracking failed on attempt %d', attempt_seed)
+            return None
+
+        # ------------------------------------------------------------------
+        # Stage 2: MRV Backtracking over theory sessions
+        # ------------------------------------------------------------------
+        # Order theory sessions by MRV: fewest teacher candidates first, then group by (section, subject)
+        # while interleaving sections so shared teachers balance across sections.
+        subj_freq = defaultdict(int)
+        for cs in theory_sessions:
+            subj_freq[(cs.section_id, cs.subject_id)] += 1
+
+        theory_sessions.sort(
+            key=lambda cs: (
+                len(self._session_teacher_candidates.get(cs.id) or ([cs.teacher_id] if cs.teacher_id else [])),
+                -subj_freq[(cs.section_id, cs.subject_id)],
+                subjects_by_id.get(cs.subject_id).code if subjects_by_id.get(cs.subject_id) else '',
+                # Keep sections interleaved within each subject. Sorting by
+                # section first schedules every class for Section A before
+                # Section B and creates avoidable shared-faculty dead ends.
+                sections_by_id.get(cs.section_id).name if sections_by_id.get(cs.section_id) else '',
+                cs.id,
+                rng.random() if attempt_seed > 1 else 0.0,
+            )
+        )
+        remaining_theory_by_section = [defaultdict(int) for _ in range(len(theory_sessions) + 1)]
+        for idx_t in range(len(theory_sessions) - 1, -1, -1):
+            remaining_theory_by_section[idx_t].update(remaining_theory_by_section[idx_t + 1])
+            remaining_theory_by_section[idx_t][theory_sessions[idx_t].section_id] += 1
+
+        theory_nodes = 0
+        max_theory_nodes = 120000
+
+        def backtrack_theory(idx_t: int) -> bool:
+            nonlocal theory_nodes
+            remaining_by_section = remaining_theory_by_section[idx_t]
+            for section_id in sections_by_id:
+                uncovered_days = sum(
+                    1 for day in self.day_order
+                    if section_day_period_count[(section_id, day)] == 0
+                )
+                if uncovered_days > remaining_by_section.get(section_id, 0):
+                    return False
+            if idx_t >= len(theory_sessions):
+                return True
+            theory_nodes += 1
+            if theory_nodes > max_theory_nodes:
+                return False
+
+            session = theory_sessions[idx_t]
+            sec_id = session.section_id
+            subj_id = session.subject_id
+            section = sections_by_id.get(sec_id)
+            sec_students = section.student_count if section and section.student_count else 60
+            home_id = self._section_home_rooms.get(sec_id)
+
+            # Determine eligible teacher(s) for this (section, subject)
+            locked_tid = theory_teacher_lock.get((sec_id, subj_id))
+            if locked_tid:
+                teacher_choices = [locked_tid]
+            else:
+                rem_needed = theory_hours_remaining[(sec_id, subj_id)]
+                raw_cands = list(self._session_teacher_candidates.get(session.id) or ([session.teacher_id] if session.teacher_id else []))
+                teacher_choices = []
+                for tid in raw_cands:
+                    t_obj = teachers_by_id.get(tid)
+                    if not t_obj or getattr(t_obj, 'is_on_leave', False):
+                        continue
+                    if t_obj.max_hours_per_week and (teacher_week_hours[tid] + rem_needed) > t_obj.max_hours_per_week:
+                        continue
+                    teacher_choices.append(tid)
+                teacher_choices.sort(key=lambda tid: (teacher_week_hours[tid], rng.random() if attempt_seed > 1 else 0.0))
+
+            if not teacher_choices:
+                return False
+
+            # Build candidate (day, slot_idx) sorted by:
+            # 1) distinct days for subject (same_day_subj == 0)
+            # 2) lower daily total load for section (5-day balance!)
+            # 3) avoid consecutive days for subject
+            # 4) avoid 16:00-17:00 unless needed
+            # 5) compact schedule (adjacent to existing periods on that day, fewer gaps)
+            day_slot_options = []
+            for d_idx, day in enumerate(self.day_order):
+                same_day = section_subject_day_count[(sec_id, subj_id, day)]
+                daily_limit = project_daily_theory_limit(subjects_by_id.get(subj_id))
+                if same_day >= daily_limit:
                     continue
-                s_idx = slot_idx_map.get(p['time_slot_id'])
-                if s_idx is None or s_idx + 1 >= len(time_slots):
+                day_load = section_day_period_count[(sec_id, day)]
+                adj_subj_penalty = 0
+                if d_idx > 0 and section_subject_day_count[(sec_id, subj_id, self.day_order[d_idx - 1])] > 0:
+                    adj_subj_penalty += 1
+                if d_idx < len(self.day_order) - 1 and section_subject_day_count[(sec_id, subj_id, self.day_order[d_idx + 1])] > 0:
+                    adj_subj_penalty += 1
+
+                existing_s_indices = section_day_slot_indices[(sec_id, day)]
+                for s_idx in valid_theory_slot_indices:
+                    ts = time_slots[s_idx]
+                    if _section_conflict(session, day, [ts]):
+                        continue
+                    is_late = 1 if (ts.start_time and ts.start_time.hour >= 16) else 0
+                    if existing_s_indices:
+                        lo, hi = min(existing_s_indices), max(existing_s_indices)
+                        # Prefer filling inside [lo, hi], then growing backward toward 09:00, then forward
+                        if lo <= s_idx <= hi:
+                            gap_score = 0
+                        elif s_idx == lo - 1:
+                            gap_score = 1
+                        elif s_idx == hi + 1:
+                            gap_score = 2
+                        else:
+                            gap_score = 3 + min(abs(s_idx - lo), abs(s_idx - hi))
+                    else:
+                        gap_score = s_idx
+
+                    day_slot_options.append((
+                        day_load,
+                        adj_subj_penalty,
+                        is_late,
+                        gap_score,
+                        rng.random() if attempt_seed > 1 else (d_idx + attempt_seed) % 5,
+                        s_idx,
+                        day,
+                        ts,
+                    ))
+
+            day_slot_options.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4], item[5]))
+
+            for _, _, _, _, _, s_idx, day, ts in day_slot_options:
+                # Select free room (prefer dedicated home room)
+                room_pool = [
+                    r for r in lecture_rooms
+                    if _room_available(r, day) and _room_is_free(r, day, [ts])
+                    and (r.capacity or 0) >= sec_students
+                ]
+                if not room_pool:
                     continue
-                needed_slots = [time_slots[s_idx], time_slots[s_idx + 1]]
-                candidates = self._session_teacher_candidates.get(p['class_session_id']) or []
-                for tid in candidates:
-                    if (
-                        tid != p['teacher_id']
-                        and not any((tid, p['day'], ts.id) in used_teachers for ts in needed_slots)
-                        and _within_limits(tid, p['day'], len(needed_slots))
-                    ):
-                        p['secondary_teacher_id'] = tid
-                        teacher_week_hours[tid] += len(needed_slots)
-                        teacher_day_hours[(tid, p['day'])] += len(needed_slots)
-                        for ts in needed_slots:
-                            used_teachers.add((tid, p['day'], ts.id))
-                        break
-            return placements
-        return None
+                chosen_room = next((r for r in room_pool if r.id == home_id), None)
+                if not chosen_room or (chosen_room.id, day, ts.id) in soft_avoid_rooms or (
+                    (chosen_room.room_number or '').strip().upper(), day, ts.id
+                ) in soft_avoid_room_numbers:
+                    chosen_room = min(
+                        room_pool,
+                        key=lambda r: (
+                            1 if (r.id, day, ts.id) in soft_avoid_rooms or (
+                                (r.room_number or '').strip().upper(), day, ts.id
+                            ) in soft_avoid_room_numbers else 0,
+                            0 if r.id == home_id else 1,
+                            0 if (r.room_type or '').lower() == 'lecture' else 1,
+                            room_usage_count[r.id],
+                            r.room_number or '',
+                        ),
+                    )
+                rnum = (chosen_room.room_number or '').strip().upper()
+
+                for tid in teacher_choices:
+                    teacher = teachers_by_id.get(tid)
+                    if not _teacher_available(teacher, day, [ts]):
+                        continue
+                    if (tid, day, ts.id) in used_teachers:
+                        continue
+                    if not _within_limits(tid, day, 1):
+                        continue
+
+                    # Commit theory placement
+                    teacher_week_hours[tid] += 1
+                    teacher_day_hours[(tid, day)] += 1
+                    used_teachers.add((tid, day, ts.id))
+                    used_rooms.add((chosen_room.id, day, ts.id))
+                    if rnum:
+                        used_room_numbers.add((rnum, day, ts.id))
+                    used_full_section.add((sec_id, day, ts.id))
+                    room_usage_count[chosen_room.id] += 1
+                    section_subject_day_count[(sec_id, subj_id, day)] += 1
+                    section_day_period_count[(sec_id, day)] += 1
+                    section_day_slot_indices[(sec_id, day)].add(s_idx)
+                    set_lock = False
+                    if (sec_id, subj_id) not in theory_teacher_lock:
+                        theory_teacher_lock[(sec_id, subj_id)] = tid
+                        set_lock = True
+
+                    placements.append({
+                        'class_session_id': session.id,
+                        'section_id': sec_id,
+                        'day': day,
+                        'time_slot_id': ts.id,
+                        'room_id': chosen_room.id,
+                        'teacher_id': tid,
+                        'secondary_teacher_id': None,
+                        'batch': '',
+                        'subject_hours': 1,
+                        'is_lab': False,
+                    })
+
+                    if backtrack_theory(idx_t + 1):
+                        return True
+
+                    # Undo theory placement
+                    placements.pop()
+                    if set_lock:
+                        theory_teacher_lock.pop((sec_id, subj_id), None)
+                    section_day_slot_indices[(sec_id, day)].discard(s_idx)
+                    section_day_period_count[(sec_id, day)] -= 1
+                    section_subject_day_count[(sec_id, subj_id, day)] -= 1
+                    room_usage_count[chosen_room.id] -= 1
+                    used_full_section.discard((sec_id, day, ts.id))
+                    if rnum:
+                        used_room_numbers.discard((rnum, day, ts.id))
+                    used_rooms.discard((chosen_room.id, day, ts.id))
+                    used_teachers.discard((tid, day, ts.id))
+                    teacher_day_hours[(tid, day)] -= 1
+                    teacher_week_hours[tid] -= 1
+
+            return False
+
+        if not backtrack_theory(0):
+            logger.warning('[CRT] Theory backtracking failed on attempt %d (nodes=%d)', attempt_seed, theory_nodes)
+            return None
+
+        # Post-pass: attach free qualified secondary lab teachers where available within workload limits
+        for p in placements:
+            if not p.get('is_lab'):
+                continue
+            s_idx = slot_idx_map.get(p['time_slot_id'])
+            if s_idx is None or s_idx + 1 >= len(time_slots):
+                continue
+            needed_slots = [time_slots[s_idx], time_slots[s_idx + 1]]
+            candidates = list(self._session_teacher_candidates.get(p['class_session_id']) or [])
+            candidates.sort(key=lambda tid: teacher_week_hours[tid])
+            for tid in candidates:
+                if tid == p['teacher_id']:
+                    continue
+                teacher = teachers_by_id.get(tid)
+                if not _teacher_available(teacher, p['day'], needed_slots):
+                    continue
+                if any((tid, p['day'], ts.id) in used_teachers for ts in needed_slots):
+                    continue
+                if not _within_limits(tid, p['day'], len(needed_slots)):
+                    continue
+                p['secondary_teacher_id'] = tid
+                teacher_week_hours[tid] += len(needed_slots)
+                teacher_day_hours[(tid, p['day'])] += len(needed_slots)
+                for ts in needed_slots:
+                    used_teachers.add((tid, p['day'], ts.id))
+                break
+
+        return placements
+
+    @staticmethod
+    def _interleave_theory_sessions(
+        sessions: List[ClassSession],
+        sections_by_id: Dict[str, Section],
+        subjects_by_id: Dict[str, Subject],
+    ) -> List[ClassSession]:
+        """Interleave section and subject periods so shared-teacher conflicts surface early."""
+        grouped: Dict[Tuple[str, str], List[ClassSession]] = defaultdict(list)
+        for session in sessions:
+            grouped[(session.section_id, session.subject_id)].append(session)
+
+        section_ids = sorted(
+            {section_id for section_id, _ in grouped},
+            key=lambda section_id: (sections_by_id.get(section_id).name or '') if sections_by_id.get(section_id) else section_id,
+        )
+        subject_ids = sorted(
+            {subject_id for _, subject_id in grouped},
+            key=lambda subject_id: (subjects_by_id.get(subject_id).code or '') if subjects_by_id.get(subject_id) else subject_id,
+        )
+        for group in grouped.values():
+            group.sort(key=lambda item: item.id)
+
+        ordered = []
+        max_periods = max((len(group) for group in grouped.values()), default=0)
+        for period_index in range(max_periods):
+            for subject_id in subject_ids:
+                for section_id in section_ids:
+                    group = grouped.get((section_id, subject_id), [])
+                    if period_index < len(group):
+                        ordered.append(group[period_index])
+        return ordered
 
     def _is_break_time(self, time_slot: TimeSlot) -> bool:
         """Check if time slot overlaps with break/lunch."""
@@ -1326,13 +2301,152 @@ class TimetableGenerator:
                 return True
         return False
 
-    def _compute_fitness(self, plan: List[Dict], class_sessions: List[ClassSession]) -> float:
+    def _compute_fitness(
+        self,
+        plan: List[Dict],
+        class_sessions: List[ClassSession],
+        caches: Optional[Dict] = None,
+    ) -> float:
+        """Compute timetable fitness via ontology-aware FitnessEvaluator (invalid solutions never score 100%)."""
         if not plan or not class_sessions:
             return 0.0
-        return round((len(plan) / len(class_sessions)) * 100.0, 2)
+        caches = caches or {}
+        atomic_slots = caches.get('atomic_slots') or _filter_atomic_slots(
+            TimeSlot.query.filter_by(institution_id=self.institution_id, is_active=True).order_by(TimeSlot.slot_order).all()
+        )
+        rooms = list((caches.get('rooms_by_id') or {}).values()) or Room.query.filter_by(institution_id=self.institution_id).all()
+        teachers = list((caches.get('teachers_by_id') or {}).values()) or Teacher.query.join(Teacher.department).filter(Department.institution_id == self.institution_id).all()
+        subjects = list((caches.get('subjects_by_id') or {}).values()) or Subject.query.filter(Subject.id.in_({cs.subject_id for cs in class_sessions})).all()
+        sections = list((caches.get('sections_by_id') or {}).values()) or Section.query.filter(Section.id.in_({cs.section_id for cs in class_sessions})).all()
+
+        chrom = Chromosome.from_plan(
+            plan=plan,
+            class_sessions=class_sessions,
+            time_slots=atomic_slots,
+            rooms=rooms,
+            teachers=teachers,
+            subjects=subjects,
+            sections=sections,
+            teacher_candidates_map=self._session_teacher_candidates,
+            section_home_rooms=self._section_home_rooms,
+        )
+        return self.fitness_evaluator.evaluate(chrom)
+
+    def _build_section_reports(
+        self,
+        timetable: Timetable,
+        caches: Dict,
+        violation_objs: List[ConstraintViolation],
+    ) -> List[Dict]:
+        """Build a detailed validation summary report for every section in the semester."""
+        subjects_by_id = caches.get('subjects_by_id') or {}
+        sections_by_id = caches.get('sections_by_id') or {}
+        sessions = list(timetable.class_sessions or [])
+
+        by_section: Dict[str, List[ClassSession]] = defaultdict(list)
+        for sess in sessions:
+            by_section[sess.section_id].append(sess)
+
+        reports = []
+        for sec_id in sorted(sections_by_id.keys(), key=lambda sid: sections_by_id[sid].name or ''):
+            sec = sections_by_id[sec_id]
+            sec_sessions = by_section.get(sec_id, [])
+            day_hours = {d: 0 for d in WEEKDAYS}
+            subject_hours = defaultdict(lambda: {'theory': 0, 'lab': 0, 'batches': set()})
+            lab_rooms_used = set()
+
+            for s in sec_sessions:
+                if not s.is_scheduled or not s.day_of_week:
+                    continue
+                dur = max(1, int(s.duration_slots or 1))
+                is_lab = dur >= 2 or bool((s.batch or '').strip())
+                if s.day_of_week in day_hours and not is_lab:
+                    day_hours[s.day_of_week] += dur
+                elif s.day_of_week in day_hours and is_lab:
+                    # Count distinct lab blocks per day separately or track batch hours
+                    pass
+                subj = subjects_by_id.get(s.subject_id)
+                code = subj.code if subj else s.subject_id
+                if is_lab:
+                    subject_hours[code]['lab'] += dur
+                    if s.batch:
+                        subject_hours[code]['batches'].add(s.batch)
+                    if s.room:
+                        lab_rooms_used.add(s.room.room_number)
+                else:
+                    subject_hours[code]['theory'] += dur
+
+            for subject in sec.subjects or []:
+                subject_hours.setdefault(
+                    subject.code or subject.id,
+                    {'theory': 0, 'lab': 0, 'batches': set()},
+                )
+
+            # Compute effective section load per day (theory hours + 2h per distinct lab block)
+            day_lab_blocks = defaultdict(set)
+            for s in sec_sessions:
+                if s.is_scheduled and (s.duration_slots or 1) >= 2 and s.day_of_week in day_hours:
+                    day_lab_blocks[s.day_of_week].add(s.time_slot_id)
+            effective_day_hours = {
+                d: day_hours[d] + 2 * len(day_lab_blocks[d])
+                for d in WEEKDAYS
+            }
+
+            sec_violations = [
+                v.message for v in violation_objs
+                if v.severity == 'critical'
+                and isinstance(v.details, dict)
+                and v.details.get('section_id') == sec_id
+            ]
+            missing_days = [d for d in WEEKDAYS if effective_day_hours[d] == 0]
+            subject_reports = {}
+            for subject in sec.subjects or []:
+                code = subject.code or subject.id
+                generated = subject_hours[code]
+                required_theory = required_theory_hours(subject)
+                required_lab = required_lab_hours(subject)
+                lab_by_batch = defaultdict(int)
+                for session in sec_sessions:
+                    if session.subject_id == subject.id and session.is_scheduled and session.batch:
+                        lab_by_batch[session.batch.strip().upper()] += max(1, int(session.duration_slots or 1))
+                batch_codes = sorted(
+                    (batch.batch_code or '').strip().upper()
+                    for batch in (sec.student_batches or [])
+                    if (batch.batch_code or '').strip()
+                )
+                subject_reports[code] = {
+                    'theory_hours': generated['theory'],
+                    'required_theory_hours': required_theory,
+                    'missing_theory_hours': max(0, required_theory - generated['theory']),
+                    'lab_hours_total': generated['lab'],
+                    'required_lab_hours_per_batch': required_lab,
+                    'lab_hours_per_batch': {batch: lab_by_batch.get(batch, 0) for batch in batch_codes},
+                    'missing_lab_hours_per_batch': {
+                        batch: max(0, required_lab - lab_by_batch.get(batch, 0))
+                        for batch in batch_codes
+                    },
+                    'batches': sorted(generated['batches']),
+                }
+            subject_hours_valid = all(
+                item['theory_hours'] == item['required_theory_hours']
+                and not any(item['missing_lab_hours_per_batch'].values())
+                for item in subject_reports.values()
+            )
+            reports.append({
+                'section_id': sec_id,
+                'section': sec.name,
+                'valid': len(sec_violations) == 0 and not missing_days and subject_hours_valid,
+                'days_covered': [d for d in WEEKDAYS if effective_day_hours[d] > 0],
+                'missing_days': missing_days,
+                'daily_hours': effective_day_hours,
+                'lab_rooms_used': sorted(lab_rooms_used),
+                'subjects': subject_reports,
+                'critical_violations': sec_violations,
+            })
+        return reports
 
     def _format_timetable(self, timetable: Timetable, caches: Optional[Dict] = None) -> Dict:
-        """Format timetable object for JSON response."""
+        """Format timetable object for JSON response with per-section & overall validation reports."""
         caches = caches or {}
         subjects_by_id = caches.get('subjects_by_id') or {}
         teachers_by_id = caches.get('teachers_by_id') or {}
@@ -1375,6 +2489,7 @@ class TimetableGenerator:
             })
 
         return {
+            'id': timetable.id,
             'timetable_id': timetable.id,
             'semester_id': timetable.semester_id,
             'institution_id': timetable.institution_id,
@@ -1382,5 +2497,16 @@ class TimetableGenerator:
             'solution_number': timetable.solution_number,
             'fitness_score': timetable.fitness_score,
             'constraint_violations': timetable.constraint_violations,
+            'hard_constraint_valid': timetable.constraint_violations == 0,
+            'validation_report': [
+                {
+                    'type': v.violation_type,
+                    'severity': v.severity,
+                    'message': v.message,
+                    'details': v.details,
+                }
+                for v in violation_objs
+            ],
+            'section_reports': self._build_section_reports(timetable, caches, violation_objs),
             'sessions': sessions,
         }

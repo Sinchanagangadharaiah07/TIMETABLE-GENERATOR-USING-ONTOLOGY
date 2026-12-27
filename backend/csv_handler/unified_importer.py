@@ -643,12 +643,20 @@ class UnifiedCSVImporter:
                         numeric_lab_hours = float(lab_match.group(0))
                 has_explicit_lab_hours = numeric_lab_hours is not None and numeric_lab_hours > 0
                 subject_type = str(values.get('type') or '').strip().lower()
-                subject.requires_lab = (
+                subject_name = str(values.get('subject_name') or '').strip()
+                is_project = subject_type == 'project' or 'project' in subject_name.casefold()
+                subject.requires_lab = False if is_project else (
                     subject_type in {'lab', 'laboratory', 'practical'}
                     or has_explicit_lab_hours
                 )
-                subject.lab_hours = numeric_lab_hours if (subject.requires_lab and has_explicit_lab_hours) else (2.0 if subject_type in {'lab', 'laboratory', 'practical'} else None)
-                if theory_h is not None:
+                subject.lab_hours = 0.0 if is_project else (
+                    numeric_lab_hours if (subject.requires_lab and has_explicit_lab_hours)
+                    else (2.0 if subject_type in {'lab', 'laboratory', 'practical'} else None)
+                )
+                if is_project and not (theory_h is not None and int(theory_h) > 0):
+                    project_hours = values.get('hours_per_week') or values.get('credits') or 0
+                    subject.theory_hours = int(project_hours)
+                elif theory_h is not None:
                     subject.theory_hours = int(theory_h)
                 else:
                     subject.theory_hours = 0 if subject_type in {'lab', 'laboratory', 'practical'} else int(values.get('hours_per_week') or 0)
@@ -738,31 +746,57 @@ class UnifiedCSVImporter:
 
             semester_subjects = data.get('semester_subjects', [])
             if semester_subjects:
-                curriculum = {
-                    (
-                        str(record['values']['semester']).strip().casefold(),
-                        str(record['values']['subject_code']).strip().casefold(),
+                curriculum = {}
+                for record in semester_subjects:
+                    values = record['values']
+                    mandatory_value = values.get('mandatory')
+                    mandatory = not (
+                        mandatory_value is False
+                        or (
+                            isinstance(mandatory_value, str)
+                            and mandatory_value.strip().casefold() in {'false', 'no', '0'}
+                        )
                     )
-                    for record in semester_subjects
-                }
+                    curriculum[(
+                        str(values['semester']).strip().casefold(),
+                        str(values['subject_code']).strip().casefold(),
+                    )] = mandatory
             else:
                 curriculum = {
                     (
                         str(record['values']['semester']).strip().casefold(),
                         str(record['values']['subject_code']).strip().casefold(),
                     )
+                    : True
                     for record in data.get('subjects', [])
                 }
+
+            # Projects are core supervised work in the supplied dataset even though they
+            # are omitted from its semester_subjects sheet. Keep them in their own semester.
+            for record in data.get('subjects', []):
+                values = record['values']
+                subject_name = str(values.get('subject_name') or '').strip().casefold()
+                subject_type = str(values.get('type') or '').strip().casefold()
+                if 'project' in subject_name or subject_type == 'project':
+                    curriculum[(
+                        str(values['semester']).strip().casefold(),
+                        str(values['subject_code']).strip().casefold(),
+                    )] = True
+
             for (department_code, semester_number, _section_name), section in section_by_key.items():
-                for semester_key, subject_code in curriculum:
+                for (semester_key, subject_code), mandatory in curriculum.items():
                     subject = subjects_by_code.get(subject_code)
                     if (
-                        semester_key == semester_number
-                        and subject
-                        and subject.department_id == section.department_id
-                        and subject not in section.subjects
+                        semester_key != semester_number
+                        or not subject
+                        or subject.department_id != section.department_id
                     ):
-                        section.subjects.append(subject)
+                        continue
+                    if mandatory:
+                        if subject not in section.subjects:
+                            section.subjects.append(subject)
+                    elif subject in section.subjects:
+                        section.subjects.remove(subject)
 
             slot_order = 0
             for record in data.get('timetable_slots', []):
@@ -828,6 +862,7 @@ class UnifiedCSVImporter:
                     sheet_name=sheet_name,
                 ).all()
             }
+            seen_keys = set()
             fields = identity_fields.get(sheet_name, ())
             for source_record in records:
                 values = source_record['values']
@@ -837,6 +872,7 @@ class UnifiedCSVImporter:
                 record_key = hashlib.sha256(
                     json.dumps(identity, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')
                 ).hexdigest()
+                seen_keys.add(record_key)
                 payload = json.dumps({
                     'values': values,
                     'source_values': source_record.get('raw_values', {}),
@@ -856,6 +892,9 @@ class UnifiedCSVImporter:
                     )
                     db.session.add(imported_record)
                     existing_records[record_key] = imported_record
+            for old_key, old_record in existing_records.items():
+                if old_key not in seen_keys:
+                    db.session.delete(old_record)
 
     @staticmethod
     def _normalize_imported_room_type(value):
@@ -1178,6 +1217,8 @@ class UnifiedCSVImporter:
         subject = (subject_name or '').lower()
         subject_code = (subject_code or '').upper()
         normalized_type = (subject_type_hint or room_type_hint or '').strip().lower()
+        if 'project' in subject or normalized_type == 'project':
+            return False
         if str(has_lab_hint).strip().lower() in {'yes', 'true', '1', 'y', 'lab', 'practical'}:
             return True
         if normalized_type in {'lab', 'practical', 'workshop'}:

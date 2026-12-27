@@ -1,0 +1,1570 @@
+{
+  "dataset": "C:\\Users\\gsinc\\Downloads\\Ontology_Timetable_Dataset_corrected_v2.xlsx",
+  "import": {
+    "record_count": 484,
+    "resource_counts": {
+      "batches": 22,
+      "classrooms": 13,
+      "faculty": 33,
+      "faculty_availability": 198,
+      "faculty_subject": 62,
+      "programs": 1,
+      "room_availability": 78,
+      "sections": 8,
+      "semester_subjects": 28,
+      "subjects": 29,
+      "timetable_slots": 12
+    },
+    "message": "Successfully imported 484 records from 11 worksheet(s).",
+    "department_ids": [
+      "140cffc3-0ffb-4d91-834d-c53c3660a4d7",
+      "e3c5baa9-8dea-4724-86ff-70d417b68d08",
+      "5c097852-ae74-4953-8883-c0889e3945c1"
+    ],
+    "semester_ids": [
+      "70badea0-e129-4713-ab1a-6fd2d0d2268b",
+      "be4fe6a2-4288-437d-b990-10404bd22e96",
+      "4e7ff0a4-c768-4e6c-bc19-4cfa7501e58a"
+    ],
+    "section_ids": [
+      "fa01f954-64fe-4634-b575-4eda36336f9b",
+      "04a003d3-966c-4030-b583-bd49c54cd3dc",
+      "259e66f1-6118-43d4-bbb5-bfc8a763a670",
+      "241fdb01-a9de-4266-9844-0eb78d8ce25d",
+      "dd8d3b59-f1bc-4d6f-8188-1c8d3b63c016",
+      "993f7d27-63e8-47eb-ad76-3c7e98a85e6c",
+      "a6376921-d11e-40d1-9245-e0301413225a",
+      "0a90f25f-5f27-4d57-9eaf-ae2010a86702"
+    ],
+    "teacher_ids": [
+      "06c7a77c-dbd1-4ef9-a68a-fe404683348d",
+      "493f59b1-848f-4bc6-9d9c-c06ac965156d",
+      "e60fae22-98ba-47be-8a59-891541c7a014",
+      "8ba2cb75-78b9-40a5-bbb0-7ed6d36d79fe",
+      "49880852-2a3f-424d-b2d9-8220fdb228cb",
+      "491a5346-d7e8-4980-85ac-297d6c91a96e",
+      "000666e2-33e2-4630-b49e-c3fe1ba2f4cb",
+      "70753c0f-1a72-487e-91d6-ae2a4e7c2ae2",
+      "521f2910-215f-438f-b662-1f5005393a03",
+      "0e44fe63-7e4c-4ac8-ad24-75984cb3372e",
+      "ceb3adce-99fe-47af-8a8b-edf268969f53",
+      "0745b2a2-9efa-4073-b5e4-10acd131b660",
+      "88dc0021-bd89-4a48-80e3-961e424f95ad",
+      "8e2db57c-b87a-4787-a9f7-2b70cabf10dd",
+      "f21ac734-7572-439d-8b90-952b3fb25582",
+      "e3656d5d-b1c1-4b9a-a47d-c5e2f2751c10",
+      "cd8f6ec8-8904-4a69-91eb-b09256796d67",
+      "c6af4d5e-f0a2-44d8-8d42-e67f1d21392a",
+      "f2d941a6-2adf-48a7-bcf5-78cf3216a77d",
+      "8d859d48-09ee-4573-90a0-67a33d23ed15",
+      "b22e6eb2-ec04-422f-9d82-d381b4bf19e6",
+      "6138eb3c-df3d-4d71-a836-5c8edaf865b5",
+      "a96bcd1c-eb3e-4692-8682-773a23d9f033",
+      "13e24b2f-71ff-496f-944b-52a42a031124",
+      "b217bb80-5134-4889-bfce-666ee1ac2f39",
+      "3486e92f-820c-4bdd-9207-bea08a878037",
+      "eec32693-60e0-4fac-b2a9-181c7d5bc7de",
+      "04eaa9bb-0144-4802-8776-5f09e78bf275",
+      "aba47a86-f521-4a9c-b0cb-eebda4076624",
+      "59b73f89-12ad-4ab5-8d53-1af0a054cc1f",
+      "21ce4de5-9498-47ff-b43c-12f2e88807f3",
+      "ff040ea2-8aca-48f0-b158-e0542b0ba4a3",
+      "a7056b1e-eeef-490b-b66f-b4e74da9e704"
+    ],
+    "subject_ids": [
+      "6e82f09a-2b6f-4a11-a2e2-ea82b00eb6fd",
+      "396561ac-ac38-4252-a9ed-c998d3c5db25",
+      "10c0e91e-b9a7-4be9-910e-912489450992",
+      "8c1d80a2-00a3-4b27-965b-c5c59453c171",
+      "adae9ac0-80e2-4fe5-b959-758b54d15db6",
+      "e706477e-7c28-405c-93bf-b19c0df73cd6",
+      "9284c9b2-2fb9-409a-941b-625fc73f295d",
+      "6b80a617-31fc-4e23-bfb4-f03955da9a7e",
+      "bd883c33-4f69-46fe-9c20-03edcc291eeb",
+      "c67c230c-93ed-4357-930d-1b16b8d91832",
+      "0b161737-afd4-4eaa-97de-41b68cf0a325",
+      "9343b596-b011-4a50-a269-502d5f35ecaa",
+      "d6a01f5b-dc89-4d66-bdcc-9e874cd7b5e5",
+      "bf620c6f-4d3e-4f9f-9384-2b5cca7cc408",
+      "31b0a284-397f-470b-b29a-de3814e2fbaa",
+      "2bd4ed70-19be-4ef7-9ada-bc1043472213",
+      "92b8ef68-2e38-458d-8d0b-683569e2a517",
+      "3c8dd58f-1544-4f86-892b-686011d3c265",
+      "32d063e6-cb05-4210-a074-d8eba0943195",
+      "289b0a1e-d7f3-467c-9298-30271cc3fb50",
+      "5b984f60-cad9-4541-9268-e1349e3b06a9",
+      "e57efaff-dbc3-4096-8ad2-65d3567e5a5c",
+      "50d97873-fc39-4824-86cc-150a0247465f",
+      "7f10c419-e257-448c-b513-802138cff0fa",
+      "4ac62f7e-d0d6-49bc-a660-246355dc7b87",
+      "6d7ce63e-3d47-4b5e-a741-85caf141b11f",
+      "110218d8-0070-48ff-9ec2-928094efd034",
+      "cb002444-3412-41a3-90bc-59b689cd3187",
+      "29accb11-12c9-4a0a-a552-7a627f478fc5"
+    ],
+    "batch_ids": [
+      "d280b99f-65da-4796-82f4-79e3f88b2263",
+      "8d0135f1-4138-4c5f-8787-faf05c4070b0",
+      "1dbacf6b-79ff-434e-857a-4e3a3a21e858",
+      "332210e3-80e3-4306-8e9b-87532e134950",
+      "eb13da00-24fc-4327-96dd-f64901ceb765",
+      "accb6da3-fcdd-476d-b83e-c0ea2f5356e9",
+      "6b1df168-36d4-479b-a2d7-a15179c13366",
+      "54e53eba-9942-4eac-8cf4-c1e97e6bb686",
+      "1c175c15-326a-43e0-a86e-0ddb3d1e8a10",
+      "4940067c-e207-4a36-a0a5-8f4b6e2db3a1",
+      "dad7f612-239f-4611-aaae-7241598dee3c",
+      "02f29395-e9c8-4cf2-b51a-7d4f698304c7",
+      "ef6ae1c7-249d-4572-9c6b-740944727a82",
+      "433eb314-fe87-47e0-ba34-53e4ea2b327d",
+      "2e30afc1-c6a9-4cdf-b96b-410dd63cb922",
+      "845702cf-1a0a-4892-974b-8bb2f449419e",
+      "15ccd72d-6934-40c6-b9c9-79d14b6f1538",
+      "168017c9-efda-4fb3-bd4b-6d5d912846e3",
+      "8efa6cbc-658a-48d7-9683-872632cf2070",
+      "1d6374ba-87e6-45cf-9a66-d2097d007008",
+      "caa2f3f1-6ec8-4f5d-bc9b-f2fc9a48ba8e",
+      "a610cd15-de92-4930-93e7-d8ead1e8be62"
+    ],
+    "room_ids": [
+      "a6fd55cc-c268-4721-887a-227c42f1c66b",
+      "84ddb466-0c3d-4f77-af12-1b3617c30d97",
+      "848f6e55-490b-472f-b09f-6d5faf3a4b30",
+      "de325a6b-f28b-4420-b881-af394ac33959",
+      "7f74861a-bd49-423c-83a1-9412e35d2cb3",
+      "918b07a2-45d8-477f-8c86-f6b7acb95bf0",
+      "8a7cbe2c-2e1a-49ed-80bb-903de0c0f04a",
+      "c6f0a6cf-5ac0-4530-9bb4-3c377656f78f",
+      "db37e251-47f1-46d3-8eaf-82f94b60391f",
+      "328c0f2d-9ee3-4ebe-a736-589ee71c278f",
+      "252810d1-2266-4108-acc3-dec599f9f658",
+      "6eb24e46-4523-43df-9c1f-f1cdadb9f334",
+      "d27f0aed-c583-4765-8964-185c5129da3c"
+    ]
+  },
+  "results": [
+    {
+      "semester": 3,
+      "status": "valid",
+      "timetable_id": "36c536bb-dfe6-4c54-b23d-8cbd4aff20ba",
+      "fitness_score": 88.13,
+      "hard_constraint_valid": true,
+      "conflict_count": 0,
+      "conflicts": [
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS302 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "fa01f954-64fe-4634-b575-4eda36336f9b",
+            "subject_id": "396561ac-ac38-4252-a9ed-c998d3c5db25"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS302 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "04a003d3-966c-4030-b583-bd49c54cd3dc",
+            "subject_id": "396561ac-ac38-4252-a9ed-c998d3c5db25"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS306A in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "04a003d3-966c-4030-b583-bd49c54cd3dc",
+            "subject_id": "e706477e-7c28-405c-93bf-b19c0df73cd6"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS302 in C has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "259e66f1-6118-43d4-bbb5-bfc8a763a670",
+            "subject_id": "396561ac-ac38-4252-a9ed-c998d3c5db25"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "section_id": "fa01f954-64fe-4634-b575-4eda36336f9b",
+          "section": "A",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 7,
+            "Tuesday": 6,
+            "Wednesday": 4,
+            "Thursday": 5,
+            "Friday": 6
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BCS303": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS302": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS301": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS304": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL305": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS306A": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            }
+          },
+          "critical_violations": []
+        },
+        {
+          "section_id": "04a003d3-966c-4030-b583-bd49c54cd3dc",
+          "section": "B",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 6,
+            "Tuesday": 5,
+            "Wednesday": 6,
+            "Thursday": 5,
+            "Friday": 6
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BCS303": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS302": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS301": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS304": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL305": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS306A": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            }
+          },
+          "critical_violations": []
+        },
+        {
+          "section_id": "259e66f1-6118-43d4-bbb5-bfc8a763a670",
+          "section": "C",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 6,
+            "Tuesday": 5,
+            "Wednesday": 6,
+            "Thursday": 6,
+            "Friday": 5
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BCS303": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS302": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS301": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS304": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL305": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BCS306A": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            }
+          },
+          "critical_violations": []
+        }
+      ],
+      "session_count": 96
+    },
+    {
+      "semester": 5,
+      "status": "valid",
+      "timetable_id": "207d00f5-2a25-43b7-a78b-173a9957c0c3",
+      "fitness_score": 89.35,
+      "hard_constraint_valid": true,
+      "conflict_count": 0,
+      "conflicts": [
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS502 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "241fdb01-a9de-4266-9844-0eb78d8ce25d",
+            "subject_id": "d6a01f5b-dc89-4d66-bdcc-9e874cd7b5e5"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS503 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "241fdb01-a9de-4266-9844-0eb78d8ce25d",
+            "subject_id": "bf620c6f-4d3e-4f9f-9384-2b5cca7cc408"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS502 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "dd8d3b59-f1bc-4d6f-8188-1c8d3b63c016",
+            "subject_id": "d6a01f5b-dc89-4d66-bdcc-9e874cd7b5e5"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BRM557 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "dd8d3b59-f1bc-4d6f-8188-1c8d3b63c016",
+            "subject_id": "3c8dd58f-1544-4f86-892b-686011d3c265"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "section_id": "241fdb01-a9de-4266-9844-0eb78d8ce25d",
+          "section": "A",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 5,
+            "Tuesday": 5,
+            "Wednesday": 5,
+            "Thursday": 4,
+            "Friday": 5
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11"
+          ],
+          "subjects": {
+            "BESK508": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL504": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BRMK557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BRM557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS586": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS501": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS503": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS502": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            }
+          },
+          "critical_violations": []
+        },
+        {
+          "section_id": "dd8d3b59-f1bc-4d6f-8188-1c8d3b63c016",
+          "section": "B",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 6,
+            "Tuesday": 5,
+            "Wednesday": 4,
+            "Thursday": 4,
+            "Friday": 5
+          },
+          "lab_rooms_used": [
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BESK508": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL504": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BRMK557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BRM557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS586": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS501": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS503": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS502": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            }
+          },
+          "critical_violations": []
+        },
+        {
+          "section_id": "993f7d27-63e8-47eb-ad76-3c7e98a85e6c",
+          "section": "C",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 5,
+            "Tuesday": 5,
+            "Wednesday": 5,
+            "Thursday": 4,
+            "Friday": 5
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BESK508": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCSL504": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 6,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2,
+                "B3": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": [
+                "B1",
+                "B2",
+                "B3"
+              ]
+            },
+            "BRMK557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BRM557": {
+              "theory_hours": 2,
+              "required_theory_hours": 2,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS586": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS501": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS503": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            },
+            "BCS502": {
+              "theory_hours": 4,
+              "required_theory_hours": 4,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0,
+                "B3": 0
+              },
+              "batches": []
+            }
+          },
+          "critical_violations": []
+        }
+      ],
+      "session_count": 75
+    },
+    {
+      "semester": 7,
+      "status": "valid",
+      "timetable_id": "ab0b443a-7ea7-49a7-b874-b503c29e80da",
+      "fitness_score": 86.85,
+      "hard_constraint_valid": true,
+      "conflict_count": 0,
+      "conflicts": [
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS701 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "a6376921-d11e-40d1-9245-e0301413225a",
+            "subject_id": "e57efaff-dbc3-4096-8ad2-65d3567e5a5c"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS702 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "a6376921-d11e-40d1-9245-e0301413225a",
+            "subject_id": "50d97873-fc39-4824-86cc-150a0247465f"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS786 in A has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "a6376921-d11e-40d1-9245-e0301413225a",
+            "subject_id": "110218d8-0070-48ff-9ec2-928094efd034"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS701 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "0a90f25f-5f27-4d57-9eaf-ae2010a86702",
+            "subject_id": "e57efaff-dbc3-4096-8ad2-65d3567e5a5c"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS702 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "0a90f25f-5f27-4d57-9eaf-ae2010a86702",
+            "subject_id": "50d97873-fc39-4824-86cc-150a0247465f"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS703 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "0a90f25f-5f27-4d57-9eaf-ae2010a86702",
+            "subject_id": "7f10c419-e257-448c-b513-802138cff0fa"
+          }
+        },
+        {
+          "type": "consecutive_subject_days",
+          "severity": "warning",
+          "message": "Subject BCS786 in B has unnecessary consecutive-day repetition",
+          "details": {
+            "section_id": "0a90f25f-5f27-4d57-9eaf-ae2010a86702",
+            "subject_id": "110218d8-0070-48ff-9ec2-928094efd034"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "section_id": "a6376921-d11e-40d1-9245-e0301413225a",
+          "section": "A",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 5,
+            "Tuesday": 5,
+            "Wednesday": 5,
+            "Thursday": 5,
+            "Friday": 5
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BCS786": {
+              "theory_hours": 12,
+              "required_theory_hours": 12,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCSL707": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 4,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": [
+                "B1",
+                "B2"
+              ]
+            },
+            "BCS702": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCS703": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCSL706": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 4,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": [
+                "B1",
+                "B2"
+              ]
+            },
+            "BCS701": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            }
+          },
+          "critical_violations": []
+        },
+        {
+          "section_id": "0a90f25f-5f27-4d57-9eaf-ae2010a86702",
+          "section": "B",
+          "valid": true,
+          "days_covered": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "missing_days": [],
+          "daily_hours": {
+            "Monday": 5,
+            "Tuesday": 5,
+            "Wednesday": 5,
+            "Thursday": 4,
+            "Friday": 6
+          },
+          "lab_rooms_used": [
+            "L1-10",
+            "L2-13",
+            "L4-11",
+            "L5-11"
+          ],
+          "subjects": {
+            "BCS786": {
+              "theory_hours": 12,
+              "required_theory_hours": 12,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCSL707": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 4,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": [
+                "B1",
+                "B2"
+              ]
+            },
+            "BCS702": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCS703": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            },
+            "BCSL706": {
+              "theory_hours": 0,
+              "required_theory_hours": 0,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 4,
+              "required_lab_hours_per_batch": 2,
+              "lab_hours_per_batch": {
+                "B1": 2,
+                "B2": 2
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": [
+                "B1",
+                "B2"
+              ]
+            },
+            "BCS701": {
+              "theory_hours": 3,
+              "required_theory_hours": 3,
+              "missing_theory_hours": 0,
+              "lab_hours_total": 0,
+              "required_lab_hours_per_batch": 0,
+              "lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "missing_lab_hours_per_batch": {
+                "B1": 0,
+                "B2": 0
+              },
+              "batches": []
+            }
+          },
+          "critical_violations": []
+        }
+      ],
+      "session_count": 50
+    }
+  ]
+}

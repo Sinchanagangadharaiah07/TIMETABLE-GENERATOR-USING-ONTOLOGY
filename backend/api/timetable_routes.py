@@ -22,9 +22,12 @@ def _serialize_timetable(timetable, session_filter=None):
         if session_filter and not session_filter(session):
             continue
         
-        # Get LAB information
-        is_lab = session.subject and getattr(session.subject, 'requires_lab', False)
         duration_slots = getattr(session, 'duration_slots', 1)
+        # Classify the scheduled session, not the subject's aggregate lab flag.
+        # A mixed subject can have both one-hour theory sessions and two-hour
+        # batch labs; projects are theory sessions even when source data labels
+        # them as practical/project work.
+        is_lab = bool(duration_slots >= 2 and (getattr(session, 'batch', None) or '').strip())
         
         # Calculate end time based on duration_slots
         start_time = session.time_slot.start_time if session.time_slot else None
@@ -32,7 +35,7 @@ def _serialize_timetable(timetable, session_filter=None):
         original_end_time = end_time
         
         # For LABs with 2 slots, extend end time for display
-        if (is_lab or duration_slots >= 2) and duration_slots >= 2 and start_time and end_time:
+        if is_lab and start_time and end_time:
             from datetime import datetime, timedelta
             slot_mins = max(
                 1,
@@ -69,7 +72,7 @@ def _serialize_timetable(timetable, session_filter=None):
             'room_id': session.room_id,
             'room': session.room.room_number if session.room else None,
             'room_type': session.room.room_type if session.room else None,
-            'is_lab': bool(is_lab or duration_slots >= 2),
+            'is_lab': is_lab,
             'duration_slots': duration_slots,
             'time_slot': original_time_slot,
             'time_slot_display': time_slot_display,
@@ -89,6 +92,7 @@ def _serialize_timetable(timetable, session_filter=None):
         'solution_number': timetable.solution_number,
         'fitness_score': timetable.fitness_score,
         'constraint_violations': timetable.constraint_violations,
+        'hard_constraint_valid': (timetable.constraint_violations or 0) == 0,
         'is_active': timetable.is_active,
         'semester': timetable.semester.name if timetable.semester else None,
         'semester_number': timetable.semester.semester_number if timetable.semester else None,
