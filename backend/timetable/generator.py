@@ -154,6 +154,7 @@ class OutputValidator:
         self._check_lab_constraints(plan, sessions_by_id, subjects_by_id, rooms_by_id, slot_index_by_id, ordered_slots)
         self._check_faculty_clashes(plan, sessions_by_id, teachers_by_id, slot_index_by_id, ordered_slots)
         self._check_room_clashes(plan, sessions_by_id, rooms_by_id, slot_index_by_id, ordered_slots)
+        self._check_lab_resource_conflicts(plan, sessions_by_id, rooms_by_id, slot_index_by_id, ordered_slots)
         self._check_batch_section_clashes(plan, sessions_by_id, sections_by_id, slot_index_by_id, ordered_slots)
         self._check_break_lunch_times(plan, sessions_by_id, slot_index_by_id, ordered_slots, all_slots_by_id)
         self._check_subject_codes(plan, sessions_by_id, subjects_by_id)
@@ -549,6 +550,75 @@ class OutputValidator:
                     room_slots.add(key)
                     if nkey:
                         room_num_slots.add(nkey)
+
+    def _check_lab_resource_conflicts(
+        self,
+        plan: List[Dict],
+        sessions_by_id: Dict[str, ClassSession],
+        rooms_by_id: Dict[str, Room],
+        slot_index_by_id: Dict[str, int],
+        ordered_slots: List[TimeSlot],
+    ) -> None:
+        """Report explicit lab-only conflicts for shared physical rooms or faculty."""
+        lab_allocations = []
+        for placement in plan:
+            session = sessions_by_id.get(placement.get('class_session_id'))
+            if not session or not (placement.get('is_lab') or (session.duration_slots or 1) >= 2):
+                continue
+            occupied = _expand_occupied_slots(
+                placement.get('time_slot_id'), session.duration_slots or 2, slot_index_by_id, ordered_slots
+            )
+            lab_allocations.append((placement, session, {slot.id for slot in occupied}))
+
+        for index, (first, first_session, first_slots) in enumerate(lab_allocations):
+            first_day = first.get('day')
+            first_room = rooms_by_id.get(first.get('room_id'))
+            first_room_number = (first_room.room_number or '').strip().upper() if first_room else ''
+            first_faculty = {
+                teacher_id for teacher_id in (first.get('teacher_id'), first.get('secondary_teacher_id'))
+                if teacher_id
+            }
+            for second, second_session, second_slots in lab_allocations[index + 1:]:
+                if first_day != second.get('day') or not first_slots.intersection(second_slots):
+                    continue
+                second_room = rooms_by_id.get(second.get('room_id'))
+                second_room_number = (second_room.room_number or '').strip().upper() if second_room else ''
+                second_faculty = {
+                    teacher_id for teacher_id in (second.get('teacher_id'), second.get('secondary_teacher_id'))
+                    if teacher_id
+                }
+                same_physical_room = (
+                    (first.get('room_id') and first.get('room_id') == second.get('room_id'))
+                    or (first_room_number and first_room_number == second_room_number)
+                )
+                if same_physical_room:
+                    room_label = first_room.room_number if first_room else first.get('room_id') or 'unknown'
+                    self.violations.append(ConstraintViolation(
+                        'lab_room_conflict',
+                        'critical',
+                        f"Laboratory {room_label} is assigned to simultaneous batches "
+                        f"{first.get('batch') or '?'} and {second.get('batch') or '?'} on {first_day}",
+                        {
+                            'class_session_id': second_session.id,
+                            'conflicting_session_id': first_session.id,
+                            'room_id': first.get('room_id'),
+                            'section_id': second_session.section_id,
+                        },
+                    ))
+
+                for teacher_id in sorted(first_faculty.intersection(second_faculty)):
+                    self.violations.append(ConstraintViolation(
+                        'lab_faculty_conflict',
+                        'critical',
+                        f"Faculty {teacher_id} is assigned to simultaneous lab batches "
+                        f"{first.get('batch') or '?'} and {second.get('batch') or '?'} on {first_day}",
+                        {
+                            'class_session_id': second_session.id,
+                            'conflicting_session_id': first_session.id,
+                            'teacher_id': teacher_id,
+                            'section_id': second_session.section_id,
+                        },
+                    ))
 
     def _check_batch_section_clashes(
         self,

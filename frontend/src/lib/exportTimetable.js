@@ -4,6 +4,17 @@ import autoTable from 'jspdf-autotable';
 
 const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_INDEX = DAY_ORDER.reduce((acc, d, i) => ({ ...acc, [d]: i }), {});
+const SUBJECT_TIMELINE_COLUMNS = [
+  { type: 'slot', key: 'slot-09:00-10:00', label: '09:00 - 10:00', startTime: '09:00', endTime: '10:00' },
+  { type: 'slot', key: 'slot-10:00-11:00', label: '10:00 - 11:00', startTime: '10:00', endTime: '11:00' },
+  { type: 'break', key: 'break-11:00-11:20', label: 'Short Break', startTime: '11:00', endTime: '11:20' },
+  { type: 'slot', key: 'slot-11:20-12:20', label: '11:20 - 12:20', startTime: '11:20', endTime: '12:20' },
+  { type: 'slot', key: 'slot-12:20-13:20', label: '12:20 - 13:20', startTime: '12:20', endTime: '13:20' },
+  { type: 'break', key: 'break-13:20-14:00', label: 'Lunch Break', startTime: '13:20', endTime: '14:00' },
+  { type: 'slot', key: 'slot-14:00-15:00', label: '14:00 - 15:00', startTime: '14:00', endTime: '15:00' },
+  { type: 'slot', key: 'slot-15:00-16:00', label: '15:00 - 16:00', startTime: '15:00', endTime: '16:00' },
+  { type: 'slot', key: 'slot-16:00-17:00', label: '16:00 - 17:00', startTime: '16:00', endTime: '17:00' },
+];
 
 const sanitizeFilenameSegment = (value) => String(value || 'All')
   .replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -52,6 +63,37 @@ const formatTimeRange = (session) => {
   return String(raw).replace(/\s*-\s*/g, '–');
 };
 
+export const getTimetableCellLines = (cellSessions) => (cellSessions || []).flatMap((session, index) => {
+  const lines = [];
+  const code = String(session.subject_code || '').trim();
+  const subjectName = String(session.subject || session.subject_name || '').trim();
+  if (index > 0) lines.push({ text: '', bold: false });
+  if (code) lines.push({ text: code, bold: false });
+  if (subjectName) lines.push({ text: subjectName, bold: true });
+  if (!code && !subjectName) lines.push({ text: 'Subject', bold: false });
+  if (session._showSection && session.section) {
+    lines.push({ text: `Section ${session.section}`, bold: false });
+  }
+  lines.push({ text: formatFacultyNames(session), bold: false });
+  if (session.batch) {
+    lines.push({ text: `Batch: ${session.batch}`, bold: false });
+  } else if (session._requiresBatch) {
+    lines.push({ text: 'Batch: Unassigned', bold: false });
+  }
+  if (isLabSession(session) || session.lab_room || session._requiresBatch) {
+    const room = String(session.room || session.room_number || session.lab_room || '').trim();
+    if (room) lines.push({ text: `Lab: ${room}`, bold: false });
+  }
+  return lines;
+});
+
+export const getExcelTimetableCellValue = (cellSessions) => ({
+  richText: getTimetableCellLines(cellSessions).map((line) => ({
+    text: line.text ? `${line.text}\n` : '\n',
+    ...(line.bold ? { font: { bold: true } } : {}),
+  })),
+});
+
 const collectAllSessionsFromSections = (sections) => {
   const seen = new Set();
   const all = [];
@@ -82,6 +124,58 @@ const collectAllSessionsFromSections = (sections) => {
     });
   });
   return all;
+};
+
+export const buildConsolidatedSubjectSection = ({
+  sessions = [],
+  subjectCode = '',
+  subjectName = '',
+  semesterName = '',
+  departmentName = '',
+  requiresBatch = false,
+}) => {
+  const seen = new Set();
+  const consolidatedSessions = [];
+  sessions.forEach((session) => {
+    if (!session.day_of_week || !session.start_time) return;
+    const sectionName = String(session.section || '').trim();
+    const identity = session.id || [
+      session.subject_id || session.subject_code || subjectCode,
+      session.section_id || sectionName,
+      session.day_of_week,
+      session.start_time,
+      session.end_time,
+      session.batch,
+      session.teacher_id || session.teacher,
+      session.room_id || session.room,
+    ].join('::');
+    if (seen.has(identity)) return;
+    seen.add(identity);
+    consolidatedSessions.push({ ...session, _showSection: true, _requiresBatch: requiresBatch || Boolean(session.is_lab) });
+  });
+
+  const grid = DAY_ORDER.slice(0, 5).map((day) => ({
+    day,
+    cells: SUBJECT_TIMELINE_COLUMNS.map((column) => {
+      if (column.type === 'break') return [];
+      return consolidatedSessions
+        .filter((session) => session.day_of_week === day && session.start_time === column.startTime)
+        .sort((a, b) => (
+          String(a.section || '').localeCompare(String(b.section || ''))
+          || String(a.batch || '').localeCompare(String(b.batch || ''))
+          || String(a.teacher || '').localeCompare(String(b.teacher || ''))
+        ));
+    }),
+  }));
+
+  return {
+    departmentName: departmentName || consolidatedSessions[0]?.department || 'Department',
+    semesterName: semesterName || consolidatedSessions[0]?.semester || 'Semester',
+    sectionName: 'All Sections',
+    subjectTitle: subjectCode && subjectName ? `${subjectCode} – ${subjectName}` : (subjectCode || subjectName),
+    timelineColumns: SUBJECT_TIMELINE_COLUMNS,
+    grid,
+  };
 };
 
 const groupLabsBySubject = (sessions) => {
@@ -316,22 +410,7 @@ const createExcelWorksheet = (workbook, section, metadata) => {
         return;
       }
 
-      const sessionText = cellSessions.map((session) => {
-        const lines = [];
-        if (session.subject_code && session.subject) {
-          lines.push(`${session.subject_code} - ${session.subject}`);
-        } else {
-          lines.push(session.subject_code || session.subject || 'Subject');
-        }
-        lines.push(formatTimeRange(session));
-        lines.push(formatFacultyNames(session));
-        if (isLabSession(session) && session.batch) {
-          lines.push(`Batch: ${session.batch}`);
-        }
-        return lines.join('\n');
-      }).join('\n\n');
-
-      targetCell.value = sessionText;
+      targetCell.value = getExcelTimetableCellValue(cellSessions);
       targetCell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
       targetCell.border = {
         top: { style: 'thin' },
@@ -376,19 +455,20 @@ const createSubjectWiseLabExcelSheet = (workbook, labGroups) => {
     { width: 16 },
     { width: 18 },
     { width: 42 },
+    { width: 18 },
   ];
 
   sheet.addRow(['Subject-Wise Laboratory & Practical Timetable']);
-  sheet.mergeCells(1, 1, 1, 4);
+  sheet.mergeCells(1, 1, 1, 5);
   sheet.getCell(1, 1).font = { bold: true, size: 14 };
   sheet.addRow([]);
 
   labGroups.forEach((group) => {
     const hRow = sheet.addRow([group.heading]);
-    sheet.mergeCells(hRow.number, 1, hRow.number, 4);
+    sheet.mergeCells(hRow.number, 1, hRow.number, 5);
     hRow.getCell(1).font = { bold: true, size: 12, color: { argb: 'FF1E3A8A' } };
 
-    const head = sheet.addRow(['Batch', 'Day', 'Time', 'Faculty']);
+    const head = sheet.addRow(['Batch', 'Day', 'Time', 'Faculty', 'Laboratory']);
     head.eachCell((cell) => {
       cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } };
@@ -404,6 +484,7 @@ const createSubjectWiseLabExcelSheet = (workbook, labGroups) => {
         s.day_of_week || '-',
         formatTimeRange(s),
         formatFacultyNames(s),
+        s.room || s.room_number || s.lab_room || '-',
       ]);
       r.eachCell((cell) => {
         cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
@@ -433,7 +514,7 @@ const createValidationExcelSheet = (workbook, issues) => {
   }
 };
 
-const createPdfDocument = (sections, metadata) => {
+export const createPdfDocument = (sections, metadata, { includeSupplemental = true } = {}) => {
   const dateLabel = metadata.generatedOn || formatDateLabel(new Date());
   const title = `${metadata.institutionName || 'Institution'} Timetable`;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
@@ -446,11 +527,13 @@ const createPdfDocument = (sections, metadata) => {
   });
 
   if (validSections.length === 0) {
-    return doc;
+    throw new Error('No timetable sessions are available to include in the PDF.');
   }
 
   const pages = validSections.map((section) => {
-    const sectionTitle = `${title} - ${section.departmentName} ${section.semesterName} Section ${section.sectionName}`;
+    const sectionTitle = section.subjectTitle
+      ? `${title} - ${section.subjectTitle} | ${section.semesterName} | All Sections`
+      : `${title} - ${section.departmentName} ${section.semesterName} Section ${section.sectionName}`;
     const subtitle = `Generated: ${dateLabel}`;
     const body = [];
     const columnHeadings = ['Day / Time', ...section.timelineColumns.map((column) => (
@@ -489,26 +572,14 @@ const createPdfDocument = (sections, metadata) => {
           return;
         }
 
-        const text = cellSessions.map((session) => {
-          const lines = [];
-          const codeName = session.subject_code && session.subject
-            ? `${session.subject_code} – ${session.subject}`
-            : (session.subject_code || session.subject || 'Subject');
-          if (isLabSession(session)) {
-            lines.push(`${session.batch ? `[${session.batch}] ` : ''}${codeName}`);
-            lines.push(`${formatTimeRange(session)} | ${formatFacultyNames(session)}`);
-          } else {
-            lines.push(codeName);
-            lines.push(formatTimeRange(session));
-            lines.push(formatFacultyNames(session));
-          }
-          return lines.join('\n');
-        }).join('\n');
+        const richLines = getTimetableCellLines(cellSessions);
+        const text = richLines.map((line) => line.text).join('\n');
 
         const span = getSessionSpan(cellSessions);
         const hasLab = cellSessions.some(isLabSession);
         row.push({
           content: text,
+          richLines,
           colSpan: span,
           styles: {
             halign: 'left',
@@ -527,6 +598,7 @@ const createPdfDocument = (sections, metadata) => {
     });
 
     return {
+      section,
       title: sectionTitle,
       subtitle,
       head: [columnHeadings],
@@ -534,22 +606,44 @@ const createPdfDocument = (sections, metadata) => {
     };
   });
 
-  // 1. Main Timetable pages (one section per page, merged 2-hour lab cells, theory rooms only)
+  // 1. One compact A4 landscape page per section. Keep all five weekdays
+  // together and size the nine timeline columns from the printable page width.
   pages.forEach((page, pageIndex) => {
     if (pageIndex > 0) {
       doc.addPage();
     }
 
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const sideMargin = 14;
+    const printableWidth = pageWidth - sideMargin * 2;
+    const dayWidth = 48;
+    const breakCount = page.section.timelineColumns.filter((column) => column.type === 'break').length;
+    const periodCount = Math.max(1, page.section.timelineColumns.length - breakCount);
+    const breakWidth = breakCount ? 38 : 0;
+    const periodWidth = (printableWidth - dayWidth - breakCount * breakWidth) / periodCount;
+    const columnStyles = { 0: { cellWidth: dayWidth } };
+    page.section.timelineColumns.forEach((column, index) => {
+      columnStyles[index + 1] = {
+        cellWidth: column.type === 'break' ? breakWidth : periodWidth,
+      };
+    });
+    const busiestCell = Math.max(
+      1,
+      ...page.section.grid.flatMap((dayRow) => (dayRow.cells || []).map((cell) => (cell || []).length)),
+    );
+    const bodyFontSize = busiestCell >= 3 ? 5.8 : busiestCell === 2 ? 6.2 : 6.7;
+
     autoTable(doc, {
-      startY: 66,
+      startY: 62,
       head: page.head,
       body: page.body,
       theme: 'grid',
       styles: {
-        fontSize: 7.0,
-        cellPadding: 3,
+        fontSize: bodyFontSize,
+        cellPadding: 1.8,
         overflow: 'linebreak',
-        valign: 'top',
+        valign: 'middle',
+        minCellHeight: 52,
         lineColor: [203, 213, 225],
         lineWidth: 0.5,
       },
@@ -558,56 +652,110 @@ const createPdfDocument = (sections, metadata) => {
         textColor: 255,
         halign: 'center',
         valign: 'middle',
-        fontSize: 7.5,
+        fontSize: 6.5,
+        cellPadding: 2,
       },
-      columnStyles: {
-        0: { cellWidth: 56 },
-        3: { cellWidth: 42 },
-        6: { cellWidth: 42 },
+      columnStyles,
+      margin: { left: sideMargin, right: sideMargin, top: 62, bottom: 24 },
+      pageBreak: 'avoid',
+      rowPageBreak: 'avoid',
+      didDrawCell: (hook) => {
+        const { cell, section: tableSection } = hook;
+        const richLines = cell.raw && cell.raw.richLines;
+        if (tableSection !== 'body' || !Array.isArray(richLines)) return;
+
+        const padding = typeof cell.styles.cellPadding === 'number' ? cell.styles.cellPadding : 1.8;
+        const inset = 0.65;
+        const fill = Array.isArray(cell.styles.fillColor) ? cell.styles.fillColor : [255, 255, 255];
+        doc.setFillColor(fill[0], fill[1], fill[2]);
+        doc.rect(
+          cell.x + inset,
+          cell.y + inset,
+          Math.max(0, cell.width - inset * 2),
+          Math.max(0, cell.height - inset * 2),
+          'F',
+        );
+
+        const fontSize = cell.styles.fontSize || bodyFontSize;
+        const contentWidth = Math.max(8, cell.width - padding * 2 - inset * 2);
+        const renderedLines = [];
+        richLines.forEach((line) => {
+          if (!line.text) {
+            renderedLines.push({ blank: true });
+            return;
+          }
+          doc.setFont('helvetica', line.bold ? 'bold' : 'normal');
+          doc.setFontSize(fontSize);
+          doc.splitTextToSize(line.text, contentWidth).forEach((wrappedLine) => {
+            renderedLines.push({ text: wrappedLine, bold: line.bold });
+          });
+        });
+
+        const lineHeight = fontSize * 1.15;
+        const contentHeight = renderedLines.reduce(
+          (height, line) => height + (line.blank ? lineHeight * 0.45 : lineHeight),
+          0,
+        );
+        let y = cell.y + Math.max(padding, (cell.height - contentHeight) / 2) + fontSize * 0.82;
+        renderedLines.forEach((line) => {
+          if (line.blank) {
+            y += lineHeight * 0.45;
+            return;
+          }
+          doc.setFont('helvetica', line.bold ? 'bold' : 'normal');
+          doc.setFontSize(fontSize);
+          doc.setTextColor(15, 23, 42);
+          doc.text(line.text, cell.x + padding + inset, y);
+          y += lineHeight;
+        });
+        doc.setFont('helvetica', 'normal');
       },
-      margin: { left: 24, right: 24, top: 66, bottom: 34 },
-      pageBreak: 'auto',
       didDrawPage: () => {
-        doc.setFontSize(13);
+        doc.setFontSize(11.5);
         doc.setTextColor(15, 23, 42);
-        doc.text(page.title, 28, 36);
-        doc.setFontSize(9);
+        doc.text(page.title, sideMargin, 27);
+        doc.setFontSize(7.5);
         doc.setTextColor(71, 85, 105);
-        doc.text(page.subtitle, 28, 54);
+        doc.text(page.subtitle, sideMargin, 42);
       },
     });
   });
 
-  // 2. Subject-Wise Lab Timetable (separate table per lab/practical/mini-project subject)
-  const allSessions = collectAllSessionsFromSections(validSections);
-  const labGroups = groupLabsBySubject(allSessions);
-  const multiSection = validSections.length > 1;
+  // 2. Keep the lab allocation and validation details together on a compact
+  // supplemental page. The weekly timetable itself remains one page per
+  // section; these details are omitted when there is nothing to report.
   const pageHeight = doc.internal.pageSize.getHeight();
+  if (includeSupplemental) {
+    const allSessions = collectAllSessionsFromSections(validSections);
+    const labGroups = groupLabsBySubject(allSessions);
+    const multiSection = validSections.length > 1;
+    const issues = validateSectionAllocations(allSessions);
+    let cursorY = 0;
 
-  if (labGroups.length > 0) {
+    if (labGroups.length > 0 || issues.length > 0) {
     doc.addPage();
-    doc.setFontSize(14);
+    doc.setFontSize(12);
     doc.setTextColor(15, 23, 42);
-    doc.text('Subject-Wise Laboratory & Practical Timetable', 28, 38);
-    doc.setFontSize(9);
+    doc.text('Lab Allocations & Validation', 20, 26);
+    doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105);
-    doc.text(`Sorted by Day & Time | Lab Room Numbers Omitted | Generated: ${dateLabel}`, 28, 54);
+    doc.text(`Generated: ${dateLabel}`, 20, 40);
 
-    let cursorY = 72;
+    cursorY = 48;
     labGroups.forEach((group) => {
-      const estimatedHeight = 32 + (group.rows.length + 1) * 20;
-      if (cursorY + estimatedHeight > pageHeight - 48 && cursorY > 90) {
+      const estimatedHeight = 24 + (group.rows.length + 1) * 15;
+      if (cursorY + estimatedHeight > pageHeight - 30 && cursorY > 54) {
         doc.addPage();
-        cursorY = 44;
+        cursorY = 30;
       }
 
-      doc.setFontSize(11);
+      doc.setFontSize(8.5);
       doc.setTextColor(30, 58, 138);
-      doc.text(group.heading, 28, cursorY);
+      doc.text(group.heading, 20, cursorY);
 
       autoTable(doc, {
-        startY: cursorY + 8,
-        head: [['Batch', 'Day', 'Time', 'Faculty']],
+        startY: cursorY + 4,
+        head: [['Batch', 'Day', 'Time', 'Faculty', 'Laboratory']],
         body: group.rows.map((s) => {
           const secCtx = multiSection && s._sectionName
             ? (s._semesterName ? ` (${s._semesterName} - ${s._sectionName})` : ` (${s._sectionName})`)
@@ -618,12 +766,13 @@ const createPdfDocument = (sections, metadata) => {
             s.day_of_week || '-',
             formatTimeRange(s),
             formatFacultyNames(s),
+            s.room || s.room_number || s.lab_room || '-',
           ];
         }),
         theme: 'grid',
         styles: {
-          fontSize: 8.5,
-          cellPadding: 5,
+          fontSize: 7,
+          cellPadding: 2.5,
           lineColor: [203, 213, 225],
           lineWidth: 0.5,
         },
@@ -633,54 +782,70 @@ const createPdfDocument = (sections, metadata) => {
           halign: 'left',
         },
         columnStyles: {
-          0: { cellWidth: 130 },
-          1: { cellWidth: 95 },
-          2: { cellWidth: 110 },
+          0: { cellWidth: 155 },
+          1: { cellWidth: 92 },
+          2: { cellWidth: 100 },
+          4: { cellWidth: 70 },
         },
-        margin: { left: 28, right: 28, bottom: 42 },
+        margin: { left: 20, right: 20, bottom: 24 },
         pageBreak: 'avoid',
+        rowPageBreak: 'avoid',
       });
 
-      cursorY = (doc.lastAutoTable?.finalY || cursorY + 60) + 22;
+      cursorY = (doc.lastAutoTable?.finalY || cursorY + 50) + 8;
     });
+
+    if (issues.length > 0) {
+      const validationHeight = 42 + issues.length * 18;
+      if (cursorY + validationHeight > pageHeight - 26) {
+        doc.addPage();
+        cursorY = 30;
+      }
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Allocation Validation', 20, cursorY + 8);
+
+      autoTable(doc, {
+        startY: cursorY + 12,
+        head: [['Check / Issue Type', 'Details']],
+        body: issues.map((item) => [item.type, item.detail]),
+        theme: 'grid',
+        styles: {
+          fontSize: 7,
+          cellPadding: 2.5,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.5,
+        },
+        headStyles: {
+          fillColor: [185, 28, 28],
+          textColor: 255,
+        },
+        columnStyles: { 0: { cellWidth: 145 } },
+        margin: { left: 20, right: 20, bottom: 24 },
+        rowPageBreak: 'avoid',
+      });
+    }
+    }
   }
 
-  // 3. Allocation Validation Report
-  const issues = validateSectionAllocations(allSessions);
-  doc.addPage();
-  doc.setFontSize(14);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Allocation Validation Report', 28, 38);
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    `Total Sessions Checked: ${allSessions.length} | Conflicts / Issues Found: ${issues.length} | Generated: ${dateLabel}`,
-    28,
-    54,
-  );
-
-  autoTable(doc, {
-    startY: 70,
-    head: [['Check / Issue Type', 'Details']],
-    body: issues.length > 0
-      ? issues.map((item) => [item.type, item.detail])
-      : [['Validation Passed', 'No batch conflicts, faculty conflicts, theory classroom overlaps, or invalid lab durations found.']],
-    theme: 'grid',
-    styles: {
-      fontSize: 8.5,
-      cellPadding: 5,
-      lineColor: [203, 213, 225],
-      lineWidth: 0.5,
-    },
-    headStyles: {
-      fillColor: issues.length > 0 ? [185, 28, 28] : [22, 163, 74],
-      textColor: 255,
-    },
-    columnStyles: {
-      0: { cellWidth: 160 },
-    },
-    margin: { left: 28, right: 28, bottom: 42 },
-  });
+  // AutoTable may create a page before finding room for a row. Remove any
+  // page that ended up with no visible text/table content before adding page
+  // numbers, so an otherwise empty trailing or intermediate page stays empty.
+  const pagesWithContent = new Set();
+  for (let pageNumber = 1; pageNumber <= doc.internal.getNumberOfPages(); pageNumber += 1) {
+    const operations = doc.internal.pages[pageNumber] || [];
+    if (operations.some((operation) => /\bTj\b|\bTJ\b/.test(String(operation)))) {
+      pagesWithContent.add(pageNumber);
+    }
+  }
+  if (pagesWithContent.size === 0) {
+    throw new Error('PDF export produced no visible timetable content.');
+  }
+  for (let pageNumber = doc.internal.getNumberOfPages(); pageNumber >= 1; pageNumber -= 1) {
+    if (!pagesWithContent.has(pageNumber)) {
+      doc.deletePage(pageNumber);
+    }
+  }
 
   // Consistent page numbers across the entire document
   const totalPages = doc.internal.getNumberOfPages();
@@ -743,4 +908,22 @@ export const exportTimetableSectionsToPdf = async (sections, metadata = {}, file
   const fileName = filenameOverride || `Timetable_${sanitizeFilenameSegment(sections[0].departmentName)}_${sanitizeFilenameSegment(sections[0].semesterName)}_${formatDateForFilename(new Date())}.pdf`;
   const blob = doc.output('blob');
   downloadBlob(blob, fileName);
+};
+
+export const exportSubjectTimetableToPdf = async (sessions, metadata = {}, subject = {}, filenameOverride) => {
+  if (!sessions || sessions.length === 0) {
+    throw new Error('No sessions available for this subject.');
+  }
+
+  const section = buildConsolidatedSubjectSection({
+    sessions,
+    subjectCode: subject.code || '',
+    subjectName: subject.name || subject.title || '',
+    semesterName: subject.semesterName || '',
+    departmentName: subject.departmentName || '',
+    requiresBatch: Boolean(subject.requiresBatch || subject.isLab),
+  });
+  const doc = createPdfDocument([section], metadata, { includeSupplemental: false });
+  const fileName = filenameOverride || `Subject_${sanitizeFilenameSegment(subject.code || subject.name || subject.title || 'Timetable')}_${formatDateForFilename(new Date())}.pdf`;
+  downloadBlob(doc.output('blob'), fileName);
 };

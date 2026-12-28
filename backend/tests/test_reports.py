@@ -247,8 +247,9 @@ def test_faculty_workload_counts_lab_as_one_session_and_two_hours(report_environ
     )
 
     assert response.status_code == 200, response.get_json()
-    faculty = response.get_json()["faculty"][0]
-    assert faculty["expected_hours_per_week"] == 3
+    report = response.get_json()
+    faculty = next(row for row in report["faculty"] if row["faculty_id"] == ids["teacher"])
+    assert faculty["expected_hours_per_week"] == 20
     assert faculty["expected_sessions_per_week"] == 2
     assert faculty["actual_hours_per_week"] == 3
     assert faculty["theory_sessions"] == 1
@@ -258,15 +259,83 @@ def test_faculty_workload_counts_lab_as_one_session_and_two_hours(report_environ
     assert faculty["lab_hours"] == 2
     assert faculty["project_hours"] == 0
     assert faculty["availability_status"] == "Availability data not provided"
-    assert faculty["workload_status"] == "Cannot determine — workload threshold not provided."
+    assert faculty["workload_status"] == "Underloaded"
+    assert faculty["remaining_workload_hours"] == 17
+    assert faculty["excess_workload_hours"] == 0
     idle = next(
         row for row in response.get_json()["faculty"]
         if row["faculty_id"] == ids["idle_teacher"]
     )
     assert idle["actual_hours_per_week"] == 0
-    assert idle["expected_hours_per_week"] is None
+    assert idle["expected_hours_per_week"] == 20
     assert idle["availability_status"] == "Availability data not provided"
-    assert idle["workload_status"] == "Cannot determine — workload threshold not provided."
+    assert idle["workload_status"] == "Underloaded"
+    assert idle["remaining_workload_hours"] == 20
+    assert report["summary"]["underloaded"] == 2
+    assert report["summary"]["normal_load"] == 0
+    assert report["summary"]["overloaded"] == 0
+    assert report["summary"]["cannot_determine"] == 0
+
+
+def test_faculty_workload_uses_each_maximum_for_normal_and_underloaded_statuses(report_environment):
+    client, admin_token, _, ids = report_environment
+    app = client.application
+    with app.app_context():
+        teacher = db.session.get(Teacher, ids["teacher"])
+        idle_teacher = db.session.get(Teacher, ids["idle_teacher"])
+        teacher.max_hours_per_week = 3
+        idle_teacher.max_hours_per_week = 16
+        db.session.commit()
+
+    response = client.get(
+        f"/api/reports/faculty-workload?timetable_id={ids['timetable']}",
+        headers=_headers(admin_token),
+    )
+
+    assert response.status_code == 200, response.get_json()
+    report = response.get_json()
+    faculty = {row["faculty_id"]: row for row in report["faculty"]}
+    assert faculty[ids["teacher"]]["actual_hours_per_week"] == 3
+    assert faculty[ids["teacher"]]["workload_status"] == "Normal Load"
+    assert faculty[ids["teacher"]]["remaining_workload_hours"] == 0
+    assert faculty[ids["idle_teacher"]]["actual_hours_per_week"] == 0
+    assert faculty[ids["idle_teacher"]]["expected_hours_per_week"] == 16
+    assert faculty[ids["idle_teacher"]]["workload_status"] == "Underloaded"
+    assert faculty[ids["idle_teacher"]]["remaining_workload_hours"] == 16
+    assert report["summary"]["normal_load"] == 1
+    assert report["summary"]["underloaded"] == 1
+    assert report["summary"]["overloaded"] == 0
+
+    detail_response = client.get(
+        f"/api/teachers/{ids['teacher']}/workload",
+        headers=_headers(admin_token),
+    )
+    assert detail_response.status_code == 200, detail_response.get_json()
+    detail_summary = detail_response.get_json()
+    assert detail_summary["actual_hours_per_week"] == faculty[ids["teacher"]]["actual_hours_per_week"]
+    assert detail_summary["expected_hours_per_week"] == faculty[ids["teacher"]]["expected_hours_per_week"]
+    assert detail_summary["workload_status"] == faculty[ids["teacher"]]["workload_status"]
+
+
+def test_faculty_workload_without_maximum_remains_undetermined(report_environment):
+    client, admin_token, _, ids = report_environment
+    app = client.application
+    with app.app_context():
+        idle_teacher = db.session.get(Teacher, ids["idle_teacher"])
+        idle_teacher.max_hours_per_week = None
+        db.session.commit()
+
+    response = client.get(
+        f"/api/reports/faculty-workload?timetable_id={ids['timetable']}",
+        headers=_headers(admin_token),
+    )
+
+    assert response.status_code == 200, response.get_json()
+    report = response.get_json()
+    idle = next(row for row in report["faculty"] if row["faculty_id"] == ids["idle_teacher"])
+    assert idle["expected_hours_per_week"] is None
+    assert idle["workload_status"].startswith("Cannot determine")
+    assert idle["remaining_workload_hours"] is None
 
 
 def test_faculty_workload_aggregates_all_semesters_and_separates_project_hours(report_environment):
@@ -426,7 +495,11 @@ def test_weekly_limit_marks_faculty_overloaded_and_timetable_invalid(report_envi
     )
 
     assert workload_response.status_code == 200
-    assert workload_response.get_json()["faculty"][0]["workload_status"] == "Overloaded"
+    overloaded = workload_response.get_json()["faculty"][0]
+    assert overloaded["workload_status"] == "Overloaded"
+    assert overloaded["expected_hours_per_week"] == 2
+    assert overloaded["remaining_workload_hours"] == 0
+    assert overloaded["excess_workload_hours"] == 1
     report = accuracy_response.get_json()
     assert report["summary"]["validation_status"] == "INVALID"
     assert any(

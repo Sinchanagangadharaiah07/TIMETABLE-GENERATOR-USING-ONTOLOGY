@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from api.utils import get_current_user, log_audit, require_admin
 from extensions import db
-from models.db_models import ClassSession, Department, Subject, Teacher, Timetable, UnavailableSlot, User
+from models.db_models import ClassSession, Department, Subject, Teacher, TimeSlot, Timetable, UnavailableSlot, User
 
 teacher_bp = Blueprint('teacher', __name__)
 teacher_workload_bp = Blueprint('teacher_workload', __name__)
@@ -99,12 +99,65 @@ def _serialize_teacher_card(teacher, current_user):
     }
 
 
-def _serialize_schedule_session(session):
-    is_lab = session.subject and getattr(session.subject, 'requires_lab', False)
+def _subject_is_project(subject):
+    if not subject:
+        return False
+    code = (subject.code or '').strip().upper()
+    name = (subject.name or '').strip().lower()
+    return code == 'BCS586' or any(
+        token in name for token in ('mini project', 'mini-project', 'project', 'internship', 'seminar')
+    )
+
+
+def _session_is_lab(session):
+    subject = session.subject
+    if not subject or not subject.requires_lab:
+        return False
+    duration_slots = max(int(getattr(session, 'duration_slots', 1) or 1), 1)
+    has_batch = bool((getattr(session, 'batch', None) or '').strip())
+    if _subject_is_project(subject) and duration_slots < 2 and not has_batch:
+        return False
+    if getattr(subject, 'theory_hours', None):
+        return duration_slots >= 2 or has_batch
+    return True
+
+
+def _slot_minutes(slot):
+    if slot.duration_minutes:
+        return int(slot.duration_minutes)
+    if slot.start_time and slot.end_time:
+        return int((datetime.combine(datetime.min, slot.end_time)
+                    - datetime.combine(datetime.min, slot.start_time)).total_seconds() // 60)
+    return 0
+
+
+def _session_hours(session, slots_by_order):
+    slot = session.time_slot
+    if not slot:
+        return 0.0
+    duration_slots = max(int(getattr(session, 'duration_slots', 1) or 1), 1)
+    ordered_slots = slots_by_order.get(slot.institution_id, [])
+    start_index = next((index for index, candidate in enumerate(ordered_slots) if candidate.id == slot.id), None)
+    block = ordered_slots[start_index:start_index + duration_slots] if start_index is not None else []
+    contiguous = (
+        len(block) == duration_slots
+        and all(left.end_time == right.start_time for left, right in zip(block, block[1:]))
+    )
+    minutes = (
+        sum(_slot_minutes(item) for item in block)
+        if contiguous
+        else _slot_minutes(slot) * duration_slots
+    )
+    return minutes / 60
+
+
+def _serialize_schedule_session(session, slots_by_order=None):
+    is_project = _subject_is_project(session.subject)
+    is_lab = _session_is_lab(session)
+    duration_slots = max(int(getattr(session, 'duration_slots', 1) or 1), 1)
     start_time = session.time_slot.start_time if session.time_slot else None
     end_time = session.time_slot.end_time if session.time_slot else None
     if is_lab and start_time and end_time:
-        duration_slots = max(int(getattr(session, 'duration_slots', 1) or 1), 2)
         slot_minutes = (
             datetime.combine(datetime.min, end_time) - datetime.combine(datetime.min, start_time)
         ).seconds // 60
@@ -124,8 +177,10 @@ def _serialize_schedule_session(session):
         'secondary_teacher': f'{session.secondary_teacher.user.first_name} {session.secondary_teacher.user.last_name}'.strip()
         if session.secondary_teacher and session.secondary_teacher.user else None,
         'is_lab': bool(is_lab),
+        'is_project': is_project,
         'batch': _batch_label(session),
-        'duration_slots': max(int(getattr(session, 'duration_slots', 1) or 1), 2) if is_lab else int(getattr(session, 'duration_slots', 1) or 1),
+        'duration_slots': duration_slots,
+        'duration_hours': _session_hours(session, slots_by_order or {}),
         'time_slot_display': (
             f"{start_time.strftime('%H:%M')} - {end_time.strftime('%H:%M')}"
             if start_time and end_time else None
@@ -187,17 +242,68 @@ def _replace_unavailable_slots_from_text(teacher, text):
 
 
 def _workload_summary(sessions, teacher):
-    lab_hours = sum(max(session.get('duration_slots') or 1, 2) for session in sessions if session.get('is_lab'))
-    theory_hours = sum(session.get('duration_slots') or 1 for session in sessions if not session.get('is_lab'))
-    total_hours = lab_hours + theory_hours
-    capacity = teacher.max_hours_per_week or 20
+    lab_hours = round(sum(
+        session.get('duration_hours', 0)
+        for session in sessions
+        if session.get('is_lab') and not session.get('is_project')
+    ), 2)
+    project_hours = round(sum(session.get('duration_hours', 0) for session in sessions if session.get('is_project')), 2)
+    theory_hours = round(sum(
+        session.get('duration_hours', 0)
+        for session in sessions
+        if not session.get('is_lab') and not session.get('is_project')
+    ), 2)
+    total_hours = round(theory_hours + lab_hours + project_hours, 2)
+    capacity = teacher.max_hours_per_week
+    has_capacity = capacity is not None and capacity > 0
+    if not has_capacity:
+        workload_status = 'Cannot determine — workload threshold not provided.'
+    elif total_hours > capacity:
+        workload_status = 'Overloaded'
+    elif total_hours < capacity:
+        workload_status = 'Underloaded'
+    else:
+        workload_status = 'Normal Load'
     return {
         'total_classes': len(sessions),
         'lab_hours': lab_hours,
         'theory_hours': theory_hours,
-        'free_slots': max(capacity - total_hours, 0),
-        'workload_percentage': round((total_hours / capacity) * 100, 1) if capacity else 0,
+        'project_hours': project_hours,
+        'actual_hours_per_week': total_hours,
+        'expected_hours_per_week': capacity if has_capacity else None,
+        'remaining_workload_hours': round(max(0, capacity - total_hours), 2) if has_capacity else None,
+        'excess_workload_hours': round(max(0, total_hours - capacity), 2) if has_capacity else None,
+        'free_slots': round(max(0, capacity - total_hours), 2) if has_capacity else None,
+        'workload_status': workload_status,
+        'workload_percentage': round((total_hours / capacity) * 100, 1) if has_capacity else None,
     }
+
+
+def _preferred_teacher_sessions(teacher, institution_id, semester_id=None, subject_id=None):
+    preferred_timetable_ids = {}
+    timetables = Timetable.query.filter_by(institution_id=institution_id).order_by(
+        Timetable.is_active.desc(), Timetable.generated_at.desc()
+    ).all()
+    for timetable in timetables:
+        preferred_timetable_ids.setdefault(timetable.semester_id, timetable.id)
+    selected_ids = set(preferred_timetable_ids.values())
+    if not selected_ids:
+        return [], {institution_id: []}
+
+    query = ClassSession.query.join(ClassSession.timetable).filter(
+        Timetable.institution_id == institution_id,
+        Timetable.id.in_(selected_ids),
+        ClassSession.is_scheduled == True,
+        db.or_(ClassSession.teacher_id == teacher.id, ClassSession.secondary_teacher_id == teacher.id),
+    )
+    sessions = query.all()
+    if semester_id:
+        sessions = [session for session in sessions if session.timetable.semester_id == semester_id]
+    if subject_id:
+        sessions = [session for session in sessions if session.subject_id == subject_id]
+    slots = TimeSlot.query.filter_by(institution_id=institution_id).order_by(TimeSlot.slot_order).all()
+    slots_by_order = {institution_id: slots}
+    return sessions, slots_by_order
 
 
 @teacher_bp.route('', methods=['GET'])
@@ -258,21 +364,10 @@ def get_teacher_timetable(teacher_id):
 
     semester_id = request.args.get('semester')
     subject_id = request.args.get('subject')
-    query = ClassSession.query.join(ClassSession.timetable).filter(
-        Timetable.institution_id == institution_id,
-        ClassSession.is_scheduled == True,
-        db.or_(
-            ClassSession.teacher_id == teacher.id,
-            ClassSession.secondary_teacher_id == teacher.id,
-        ),
+    raw_sessions, slots_by_order = _preferred_teacher_sessions(
+        teacher, institution_id, semester_id, subject_id
     )
-    if semester_id:
-        query = query.filter(Timetable.semester_id == semester_id)
-    if subject_id:
-        query = query.filter(ClassSession.subject_id == subject_id)
-
-    raw_sessions = query.all()
-    sessions = [_serialize_schedule_session(session) for session in raw_sessions]
+    sessions = [_serialize_schedule_session(session, slots_by_order) for session in raw_sessions]
     return jsonify({
         'teacher': _serialize_teacher_card(teacher, current_user),
         'summary': _workload_summary(sessions, teacher),
@@ -290,12 +385,8 @@ def get_teacher_workload(teacher_id):
         return jsonify({'error': 'Teacher not found'}), 404
     if not _can_access_teacher(teacher, current_user):
         return jsonify({'error': 'Only administrators or the respective teacher can access this workload.'}), 403
-    sessions = ClassSession.query.join(ClassSession.timetable).filter(
-        Timetable.institution_id == institution_id,
-        ClassSession.is_scheduled == True,
-        db.or_(ClassSession.teacher_id == teacher.id, ClassSession.secondary_teacher_id == teacher.id),
-    ).all()
-    serialized = [_serialize_schedule_session(session) for session in sessions]
+    sessions, slots_by_order = _preferred_teacher_sessions(teacher, institution_id)
+    serialized = [_serialize_schedule_session(session, slots_by_order) for session in sessions]
     return jsonify(_workload_summary(serialized, teacher)), 200
 
 

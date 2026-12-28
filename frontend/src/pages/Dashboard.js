@@ -47,7 +47,11 @@ import {
 } from 'react-icons/fi';
 
 import { apiFetch, clearAuth, getStoredUser } from '../lib/api';
-import { exportTimetableSectionsToExcel, exportTimetableSectionsToPdf } from '../lib/exportTimetable';
+import {
+  exportSubjectTimetableToPdf,
+  exportTimetableSectionsToExcel,
+  exportTimetableSectionsToPdf,
+} from '../lib/exportTimetable';
 import Modal from '../components/Modal';
 import DownloadTimetable from '../components/DownloadTimetable';
 import NotificationCenter from '../components/NotificationCenter';
@@ -581,18 +585,27 @@ const Dashboard = () => {
       return;
     }
 
-    const synthetic = { sessions: group.sessions, name: group.title || group.code };
     setExportStatus('');
     setExportError('');
     setLoading((prev) => ({ ...prev, exportExcel: type === 'excel', exportPdf: type === 'pdf' }));
     try {
-      const sections = buildTimetableSections(synthetic, {}, lookupOptions);
       const metadata = { institutionName: user?.institution_code || user?.institution_name || 'Institution', generatedOn: formatDateLabel(new Date()) };
       const base = sanitizeForFilename(group.code || group.title || 'Lab');
       if (type === 'excel') {
+        const synthetic = { sessions: group.sessions, name: group.title || group.code };
+        const sections = buildTimetableSections(synthetic, {}, lookupOptions);
         await exportTimetableSectionsToExcel(sections, metadata, `Lab_${base}_Timetable.xlsx`);
       } else {
-        await exportTimetableSectionsToPdf(sections, metadata, `Lab_${base}_Timetable.pdf`);
+        const firstSession = group.sessions[0];
+        const selectedSemester = lookupOptions.semesters.find((semester) => semester.id === filters.sem);
+        const selectedDepartment = lookupOptions.departments.find((department) => department.id === filters.dept);
+        await exportSubjectTimetableToPdf(group.sessions, metadata, {
+          code: group.code,
+          name: group.title,
+          semesterName: selectedSemester?.name || firstSession.semester || 'Semester',
+          departmentName: selectedDepartment?.name || firstSession.department || 'Department',
+          requiresBatch: true,
+        }, `Subject_${base}_Timetable.pdf`);
       }
       setExportStatus('Export complete');
     } catch (err) {
@@ -1722,7 +1735,6 @@ const Dashboard = () => {
     { id: 'resources', label: 'Resources', icon: FiLayers },
     { id: 'users', label: 'Users', roles: ['admin', 'teacher'], icon: FiUsers },
     { id: 'upload', label: 'Upload CSV', adminOnly: true, icon: FiUploadCloud },
-    { id: 'ml', label: 'ML Model', adminOnly: true, icon: FiActivity },
     { id: 'reports', label: 'Reports', adminOnly: true, icon: FiFileText },
   ].filter((item) => {
     if (item.roles) {
@@ -2990,6 +3002,9 @@ const Dashboard = () => {
                                                         {isLab && session.batch ? (
                                                           <span className="slot-batch">{session.batch}</span>
                                                         ) : null}
+                                                        {isLab && (session.room || session.room_number || session.lab_room) ? (
+                                                          <span className="slot-batch">Lab: {session.room || session.room_number || session.lab_room}</span>
+                                                        ) : null}
                                                       </div>
                                                     );
                                                   })}
@@ -3116,9 +3131,6 @@ const Dashboard = () => {
                       <div className="teacher-card-actions">
                         <button className="btn-secondary btn-small" type="button" onClick={() => handleViewTeacherTimetable(teacher)}>
                           <FiCalendar /> View Timetable
-                        </button>
-                        <button className="btn-secondary btn-small" type="button">
-                          <FiDownload /> Download
                         </button>
                       </div>
                     </motion.article>
@@ -3319,17 +3331,19 @@ const Dashboard = () => {
                         <table className="timetable-table">
                           <thead>
                             <tr>
-                              <th>Batch</th>
+                              <th>Section / Batch</th>
                               <th>Day</th>
                               <th>Time</th>
                               <th>Faculty</th>
+                              <th>Laboratory</th>
                             </tr>
                           </thead>
                           <tbody>
                             {group.sessions.map((session) => {
-                              const batchText = session.batch
-                                ? `${session.batch}${session.section ? ` (${session.section})` : ''}`
-                                : (session.section || '-');
+                              const batchText = [
+                                session.section ? `Section ${session.section}` : '',
+                                session.batch ? `Batch ${session.batch}` : 'Batch Unassigned',
+                              ].filter(Boolean).join(' · ') || '-';
                               const timeText = String(
                                 session.time_slot_display
                                   || (session.start_time && session.end_time ? `${session.start_time}–${session.end_time}` : '-')
@@ -3341,6 +3355,7 @@ const Dashboard = () => {
                                   <td>{session.day_of_week || '-'}</td>
                                   <td>{timeText}</td>
                                   <td>{facultyText}</td>
+                                  <td>{session.room || session.room_number || session.lab_room || '-'}</td>
                                 </tr>
                               );
                             })}
@@ -3559,12 +3574,16 @@ const Dashboard = () => {
                   <strong>{teacherTimetable.summary?.lab_hours ?? 0}</strong>
                 </div>
                 <div className="mini-stat-card">
-                  <span>Free Slots</span>
-                  <strong>{teacherTimetable.summary?.free_slots ?? 0}</strong>
+                  <span>Remaining Hours</span>
+                  <strong>{teacherTimetable.summary?.remaining_workload_hours ?? '—'}</strong>
                 </div>
                 <div className="mini-stat-card">
                   <span>Workload</span>
-                  <strong>{teacherTimetable.summary?.workload_percentage ?? 0}%</strong>
+                  <strong>
+                    {teacherTimetable.summary?.workload_percentage == null
+                      ? 'Not configured'
+                      : `${Number(teacherTimetable.summary.workload_percentage).toFixed(1)}%`}
+                  </strong>
                 </div>
               </div>
             </div>

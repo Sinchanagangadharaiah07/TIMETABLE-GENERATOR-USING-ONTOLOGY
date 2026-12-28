@@ -4,10 +4,20 @@ import { apiFetch } from '../lib/api';
 
 const formatRole = (role) => (role === 'admin' ? 'Admin' : 'Teacher');
 const emptyText = 'Not configured';
+const formatHours = (value) => (value == null ? emptyText : `${Number(value).toFixed(1)} h/week`);
+const workloadStatusClass = (status) => (status === 'Underloaded'
+  ? 'underloaded'
+  : status === 'Normal Load'
+    ? 'normal-load'
+    : status === 'Overloaded'
+      ? 'overloaded'
+      : 'cannot-determine');
 const weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
 const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, onResetPassword, onDeleteUser, onUserUpdated }) => {
   const [user, setUser] = useState(null);
+  const [teacherWorkload, setTeacherWorkload] = useState(null);
+  const [teacherWorkloadLoading, setTeacherWorkloadLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [newRole, setNewRole] = useState('');
@@ -76,6 +86,21 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
       fetchUserDetails();
     }
   }, [fetchUserDetails, isOpen, userId]);
+
+  useEffect(() => {
+    const teacherId = user?.teacher_profile?.id;
+    if (!isOpen || !teacherId || user?.role !== 'teacher') {
+      setTeacherWorkload(null);
+      return undefined;
+    }
+    let active = true;
+    setTeacherWorkloadLoading(true);
+    apiFetch(`/api/teachers/${teacherId}/workload`)
+      .then((summary) => { if (active) setTeacherWorkload(summary); })
+      .catch(() => { if (active) setTeacherWorkload(null); })
+      .finally(() => { if (active) setTeacherWorkloadLoading(false); });
+    return () => { active = false; };
+  }, [isOpen, user?.role, user?.teacher_profile?.id]);
 
   useEffect(() => {
     if (user) {
@@ -797,8 +822,22 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
               {openSections.workload ? (
                 <div className="detail-grid">
                   <div className="detail-item">
-                    <label>Weekly Workload</label>
-                    <span>{teacherProfile.weekly_workload || emptyText}</span>
+                    <label>Expected weekly hours</label>
+                    <span>{formatHours(teacherWorkload?.expected_hours_per_week ?? teacherProfile.weekly_workload)}</span>
+                  </div>
+                  <div className="detail-item">
+                    <label>Actual assigned hours</label>
+                    <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.actual_hours_per_week)}</span>
+                  </div>
+                  <div className="detail-item">
+                    <label>Workload status</label>
+                    <span className={`report-status ${workloadStatusClass(teacherWorkload?.workload_status)}`}>
+                      {teacherWorkloadLoading ? 'Loading…' : teacherWorkload?.workload_status || 'Cannot Determine'}
+                    </span>
+                  </div>
+                  <div className="detail-item">
+                    <label>Remaining workload hours</label>
+                    <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.remaining_workload_hours)}</span>
                   </div>
                   <div className="detail-item">
                     <label>Assigned Sections</label>
@@ -882,8 +921,38 @@ const UserDetailsModal = ({ isOpen, onClose, userId, currentUser, onRoleChange, 
           <section className="detail-section glass-section">
             <div className="detail-grid">
               <div className="detail-item">
-                <label>Weekly Workload</label>
-                <span>{teacherProfile.weekly_workload || emptyText}</span>
+                <label>Expected weekly hours</label>
+                <span>{formatHours(teacherWorkload?.expected_hours_per_week ?? teacherProfile.weekly_workload)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Actual assigned hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.actual_hours_per_week)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Theory hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.theory_hours)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Lab hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.lab_hours)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Project hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.project_hours)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Remaining workload hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.remaining_workload_hours)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Excess workload hours</label>
+                <span>{teacherWorkloadLoading ? 'Loading…' : formatHours(teacherWorkload?.excess_workload_hours)}</span>
+              </div>
+              <div className="detail-item">
+                <label>Workload status</label>
+                <span className={`report-status ${workloadStatusClass(teacherWorkload?.workload_status)}`}>
+                  {teacherWorkloadLoading ? 'Loading…' : teacherWorkload?.workload_status || 'Cannot Determine'}
+                </span>
               </div>
               <div className="detail-item">
                 <label>Assigned Sections</label>

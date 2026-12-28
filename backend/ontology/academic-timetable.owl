@@ -4239,6 +4239,7 @@
   <includesSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
   <includesSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
   <includesSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <includesSubject rdf:resource="#Subject_5bf65712_09c3_4495_8e63_922d18061702"/>
   <sectionName rdf:datatype="http://www.w3.org/2001/XMLSchema#string">A</sectionName>
   <studentCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">55</studentCount>
 </owl:NamedIndividual>
@@ -4252,6 +4253,7 @@
   <includesSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
   <includesSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
   <includesSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <includesSubject rdf:resource="#Subject_5bf65712_09c3_4495_8e63_922d18061702"/>
   <sectionName rdf:datatype="http://www.w3.org/2001/XMLSchema#string">B</sectionName>
   <studentCount rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">55</studentCount>
 </owl:NamedIndividual>
@@ -9349,6 +9351,2497 @@
   <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
 </owl:NamedIndividual>
 
+<owl:NamedIndividual rdf:about="#ClassSession_33c127fe_e155_4518_8f09_810126bb1b40">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2d960c72_4a4d_475c_ac49_d2ca12a6e0d7">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_035df7bd_3ae1_492b_b504_c99610187bdb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1f83bf28_68a7_4792_8f81_2d9600d874de">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_db802c56_f3a9_4292_a8fd_d0561065a31d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_db75efed_222e_409c_a35d_c39013a436e3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6670de3b_01a6_4510_a11d_2bf19593624f">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_172462a0_bf24_42bc_8969_638ec40bcc22">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a7572117_0acb_4256_b1bb_691b0edcba25">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e1c6b30c_6885_4ce0_94c7_3f7e750f99e4">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_23aae322_01f0_43c2_99c1_9a684b9de2b5">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6661f97d_1cbb_4134_900a_5b8dd0b99b3b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_c73f3522_0a0f_42f0_abe1_6421d90ec51e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_4a83af99_e0f3_4270_94cc_e7796e89dfef"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3615f7bc_83e1_448a_84a7_71a49fcbe398">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_4a83af99_e0f3_4270_94cc_e7796e89dfef"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_42fd07db_864f_4112_a2c9_c31cdccf6057">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a7783902_65ca_4b6e_a106_945322fa9dca"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_b6b2bdf4_f1c0_4d48_a1a1_59c0f1ea0445"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5905beca_a112_4433_aa2f_cbe010ea6120">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a7783902_65ca_4b6e_a106_945322fa9dca"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_90fea55a_d628_4459_aabd_14f27fd03d7d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_9a056aa6_66b5_4748_af2c_4fc07373bb1e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3625d8a8_5597_4822_ab3e_3cc54382a6b0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_9a056aa6_66b5_4748_af2c_4fc07373bb1e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_48fd2499_707a_4f30_b9ea_7816b2d0d5a1">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <hasSection rdf:resource="#Section_97dfd6da_542a_41fb_b8f9_baaf29f2f143"/>
+  <assignedToTeacher rdf:resource="#Teacher_9a056aa6_66b5_4748_af2c_4fc07373bb1e"/>
+  <assignedToRoom rdf:resource="#Room_afac287c_c572_4eae_a000_f54d3314745c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_73c476dd_a0c8_4fa5_a46f_0ee115a0bc3a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ec9daf97_9c70_41d3_a261_a0f8e996d887">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ef3c45ab_d555_4a57_af22_af39f1b5c344">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_de8f23ef_14be_4387_b032_268e6d89c79d"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_e1c96506_07d6_499b_a2d4_d9ea2a2bdf7a"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4e3ebb04_c504_4131_9477_b734e65f8f77">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4ccf9561_02c6_47cd_ae23_1eb6a3726904">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1c971183_ee6c_4766_9d19_7eeb8debb31f">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_793ddf27_193d_4a0d_bb63_5832c05c8eab"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_4a75214a_2bd4_479c_bf7f_6842d8cce42e"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ac187013_4392_40b5_8424_af3cc78cd604">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5ae63b5b_6338_4b02_8f81_7d08e01ad770">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_91762d17_666d_44bf_9ca5_3bfb17be883e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_86c777f4_ed3b_4025_bad5_aaf0e9f1f2da"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_59dcc2c9_4eae_4c4f_8ef4_182e99dd5350">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_62080f57_2539_4f57_a7e4_20218939eefb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_50949066_ebf0_4664_bd74_14f64db66d46">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ceccd83e_15a2_47ba_a526_b07ce7b6f76b"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_d395fcbd_e63c_41d7_b56d_f689bc2d7980"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5f7da174_0187_4ffd_a364_0445444922e3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_4a83af99_e0f3_4270_94cc_e7796e89dfef"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_8e42d01a_7066_42ef_8f3a_ff97de9adfac">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_4a83af99_e0f3_4270_94cc_e7796e89dfef"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_bb1dc2fc_3d24_49d5_b51c_eabd44e5837a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a7783902_65ca_4b6e_a106_945322fa9dca"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9677350d_c98e_4304_aef0_8d8ddf6fd394">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a7783902_65ca_4b6e_a106_945322fa9dca"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_b6b2bdf4_f1c0_4d48_a1a1_59c0f1ea0445"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2b0fd84b_ef2f_4503_a69a_ad750a8df4e6">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_f9e2e09a_30ca_4d52_81de_65e4384e3913"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5d5ceb69_524a_45c0_9a83_b255b0152cfd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_f9e2e09a_30ca_4d52_81de_65e4384e3913"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_8fe52334_3182_4b7f_8de6_4f9e991f82ff">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d4c92343_73fa_4df8_b01e_e5fe69dc5d5c"/>
+  <belongsToSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <hasSection rdf:resource="#Section_bbd37ec5_7a0a_4208_bd17_bff7e4c22478"/>
+  <assignedToTeacher rdf:resource="#Teacher_f9e2e09a_30ca_4d52_81de_65e4384e3913"/>
+  <assignedToRoom rdf:resource="#Room_17854f5f_4ad9_4c53_a229_f41b93972ab5"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_cf92f072_d742_4aa7_97b6_67877b9ae72b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_cb43e084_d5b1_4bda_aa91_5d4567ed2087">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9ac02787_f5f2_4b18_88e5_967afc1d0f59">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6339beda_d62d_48e5_9f23_44fce0662917">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d3a3cc6a_137d_44c8_b056_11e87b3d7552">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_71d6071b_51e4_4b73_8549_6a6d10b10049">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3f1c32dc_d02a_4a2b_88b0_86c1023b2659">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_55982b3d_0245_44ae_a374_927164ce2172">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_91f8def0_71e2_460a_b64e_5c2d62a6fa98">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3ca57a6c_41c9_4a2e_9ae8_de74dd717469">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5b4cfa2a_c6c8_4866_8e66_fa835929a14e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_8e839cf6_4440_4678_9668_da273ce7a5b3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d1beefc9_5dc1_413c_a7e6_f1005256c2c9">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_62b69530_a8fc_43ce_abf1_cf1e1955c5f9">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5b739109_93db_4c9b_a595_a167826e2fe6">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e81fe918_65c2_4540_8660_070fe0a80b07">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_eb7b6d5d_1dfb_41d4_8b1b_add8f8217cf8">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_df805591_e770_4a08_82e4_56a8ad7cdc57">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e14f8db3_7bce_42d6_9ead_2b3e23738988">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9520cbd2_8bc5_47d1_a986_98a8e3492687">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_30e2eed4_283c_41a1_9982_2f3ed6f0bbe9">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1b20fc04_96d5_4615_aaee_5d2da86fdd81">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b4eab773_d369_4ac6_a801_498151717e2a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_bd8ad538_6592_4b24_b320_09ec44ed6cfb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e10d8345_150d_469a_9150_6ac4465f924a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f5314ea2_c9f8_44e0_8ffa_f69efd9d2c0b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4057a829_c92c_4b28_b241_705f98838c8d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_169954c7_103e_4593_a04e_9c148ae415cd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_dcdac10b_e49a_4fd7_a945_b9f34ee3ed34">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f321f9de_99ea_44cb_84ad_6eea746c4c0e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e87a49e4_a2ac_4ad2_97ae_214dedb1c1c6">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e56bbf2d_64a3_4619_b7d3_407950937f7b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6690ff3_3c53_47fb_b472_924c7efa3ff7"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_7705408b_67bc_470d_a387_852ff9a648bc">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <hasSection rdf:resource="#Section_ae56881f_d7a3_4315_a7d5_a6bc32a6e24f"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6690ff3_3c53_47fb_b472_924c7efa3ff7"/>
+  <assignedToRoom rdf:resource="#Room_381c533d_171e_42fd_8cc4_6c8bb0fe50d8"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f552618e_d184_428d_8d6b_553ecea284e8">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a93b4f68_2e21_4ca0_9005_c63d2ce2a808">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f5aede3a_e6c5_4bd9_956f_f5defcfd4100">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_7baee876_8737_4df2_bc06_c6b68cbd9d7e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f1de5a53_61fb_425c_b249_ffbb00fb2994">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e482c05d_0f69_4f70_8e3f_db4ccf5065ee">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1f9414ad_ad04_4858_8755_e9d67a571311">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e7d95deb_718b_4903_9bee_8a4cef547825">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_7b6a784d_6f1e_4c30_a154_5e6deccfb520">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_12ad78e6_cc7d_4525_9861_1991200d3be2">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3fa3d2c6_1227_4689_b678_26c8f6ad5457">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_323e29b5_2381_458d_8cc5_743d21594801">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_22d6dfed_72c1_4d0d_906c_3f758481560c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1323ffd4_9777_45fc_9aec_06ac44a90771">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_83b5e5bc_2e5a_471c_bb25_b83d992d8385">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_12ca4f7e_ab2e_4285_b774_b5eece97fa1c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4a5a4c67_a638_4df6_be8e_158c234df865">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3432804a_b1de_4547_9a45_9644761566d8">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_14bc4248_b143_4036_8f8c_d572333f2882">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_8cb572dc_ad3f_4d6f_a937_cb4a4860d8e3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_452042b7_7acb_47cb_b0b0_98472b6dbd48"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_348c25e5_8d74_4e55_b7dd_2c616731324d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d2401364_915f_4bcb_84d1_798ef4774ee5">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_06f11c14_bbe9_41a9_a08e_c845a77c56df">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_fa51ab4c_8e25_46ea_8cf2_c17a036321c3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6cb9bb36_12f1_410f_9215_bbacf0214720">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b214550d_34dc_41b8_a002_a7acc541114f">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_332df5e0_8d33_4d2b_9d1d_312550e60b66">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5ed760d9_a6af_4685_8008_e2b66f97f059">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_c0b9bb0d_c303_4e67_ba17_d2909cbe219a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_535e28fb_7242_4873_bb2c_44c73b0f7bb2">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ecb6dc1d_0650_44da_976f_46b5994e9834">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a3a04db3_94ad_474d_86c4_485c75971cfb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_0cab950d_c1ec_433b_abee_b8fb6d52b055"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9d6eaa36_23c1_48a8_ad94_45218cd5dd11">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <hasSection rdf:resource="#Section_2b9cdd5a_9bf8_4e39_936a_10d8049d2d45"/>
+  <assignedToTeacher rdf:resource="#Teacher_0cab950d_c1ec_433b_abee_b8fb6d52b055"/>
+  <assignedToRoom rdf:resource="#Room_5862652f_b638_4b8c_92cb_d5eeb04bfad9"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2778418e_83ba_4491_b121_b3adc5e4f785">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_82410d6b_f00d_4a57_ba81_506d8eca6c8c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f21fd7c7_191c_41ef_b09c_70fef949b6b3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d81a17a5_6755_4d47_8db1_abb35f8c6ca4">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_a2f79624_2f85_4737_954e_bb4b23e1aba2"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f8f67d7b_c653_4106_bebb_8ced9769c5cd"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6f51a053_5c36_4295_b9de_28e678f88b96">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5e276861_a9f3_4c14_a9f5_e395c4dfe6cb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_7cbc2d88_abcb_448b_b446_f2768450f721">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e7490ce6_b538_46ef_b1d2_64351f9a827a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_32e0cdec_0096_4bba_bcfe_18dff24ba6f9"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_52799ba3_3e02_4ad3_b244_2acefc596646"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1f1a27bc_bfe1_4743_aae9_de7ea2320600">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_49448f96_a0cc_4007_a6e0_9489a0367a07">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f9d11dad_ef05_426d_b281_adba88661aeb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_561b0ec5_9105_48aa_a878_a77d039242e5">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ad4b02cc_8c62_4300_a1a1_c2e61759de29"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_6c8e08d7_cbe7_4ea0_92bf_d2418a42b84d"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_edd022da_7e59_4fa8_9893_debc9312c8bd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a678fec3_10bb_460a_9f6a_2608dc6c0e0f">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1c7e9f7f_6992_43b2_8e28_9dda62ee404c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e86bedd7_80a5_46eb_a996_16ebf5b04a29">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_8414b259_cb4f_4c2f_8597_66be25ac4fb8"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e23575b0_0b6b_44fb_a8e3_2237dd08b7a9">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_0379c692_e2c8_454d_9d35_e37592177bea">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_c21abc79_3dd6_4cc5_a959_016e66aa3757">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_69ee97b6_8fd0_4b76_bcb4_ebb85c9972f3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_012d9d85_a4fb_4d31_8137_1f87c8625cd5"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d388f76d_1f4a_4c31_b50a_0a48762bd353">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_89b6e316_5c19_4588_8d5a_26fabb3e93cc">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_c3449e6e_c915_4811_ac81_02e12803527a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ea2cb4ac_4f6a_4551_baaf_a7fc4ac80d88">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_bca24960_a74f_481c_a010_af906a810911"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d9db4058_073f_4b81_b992_8ce877d4e22e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_96c5bae7_8bd7_4b54_b923_f40eaa91c0f4">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_25898219_d3f7_4c1c_afb8_09ea6b422bef"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b1b94e62_27f5_477a_b32f_35cb7c8e56a1">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_37d34ed8_b181_4a72_8924_22d750792c1c"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_a4ef06d4_78bd_46ef_9c18_25bcbb6278c2"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a66b9084_150a_4aa5_b354_3be6ccddf52c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e3b0ff7f_cc35_4e3e_9339_43555a5cd431">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_82da7dd5_6045_4c1a_a236_c52d4920ca6d"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_4bfa288d_3780_4b68_bea1_72386f6aa342"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_79833786_61d3_45fb_a15d_af439c301538">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b19d3ecb_2f83_4d39_8f23_340cbd7186fc">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_49bf40e2_add4_425a_aa70_62a78f79e237"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_f6006fa5_8dcd_4618_bcdf_c5af64917279"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3ac3be60_194e_4987_a7af_25ceff048b7b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_5a8a4a25_3950_4544_a87d_4050052e5568"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6e974e36_d0b8_49f4_9274_4b7633c6ef8b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d400ca50_0a72_4d61_9027_d99522382599"/>
+  <belongsToSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <hasSection rdf:resource="#Section_04e52204_174d_43a0_bf8c_12b5ae25870d"/>
+  <assignedToTeacher rdf:resource="#Teacher_5a8a4a25_3950_4544_a87d_4050052e5568"/>
+  <assignedToRoom rdf:resource="#Room_7aa30fbf_c820_49a6_8bee_32663423dd04"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_985be684_8eab_46d3_8556_7e41a7a84209">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d653635d_dedf_4d00_9b3b_e27bf13eabfd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_92df4729_c650_485b_a960_44acfe8e434b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_85975aac_25c7_4d19_a53e_2e5439eb0b8c"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5a2674b5_ce4a_46f8_a801_3d0805ce48ea">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_85975aac_25c7_4d19_a53e_2e5439eb0b8c"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5be0cfa3_3559_458c_ae07_5fad0ca92d01">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_85975aac_25c7_4d19_a53e_2e5439eb0b8c"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b78396c3_3331_4596_894a_11171f2177f3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_85975aac_25c7_4d19_a53e_2e5439eb0b8c"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ca165347_5350_4b17_9cf8_eeb46982f97e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_c34fffe7_2761_47a2_8c9f_5c0dabed2d70">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ae8c807d_edaa_45d4_b505_4fcb8481a985">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_199d12f8_5982_4c2c_aca0_21c1f997bb09">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_0b9f3a39_c0d1_4839_b401_5f42b80424a7">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b3d8e7df_eeea_409e_b0e8_f84d9c6f06cc">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_19aa0cfb_38e1_4776_a260_17693ed47357">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4695217b_e8d1_46e1_be55_8b1391d4e8d8">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3a8f7c4f_5ead_495b_b6a6_566753d8c26e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_932e272c_f4d9_48e7_9bbb_ed5b3a13719a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_464823c7_32c3_4370_b0e2_ed8bf505e930">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_71ffe3db_c3da_481c_ada6_5a36f8651bab">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f08e5608_9bd0_45cc_80cd_7cf822aff52c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9b665cf6_df3c_4a88_a313_07d2389b536c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9e857e01_5cf0_4be9_b2a9_7a94842c0dc0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_bad63da9_8499_4852_9b39_9f4f430105d5">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_377da00b_0357_42b5_840f_6ddbf945a2c3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_81b96827_4b99_4dd6_a5e1_ae8516ec3f97">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_385a8711_a59e_49f6_a266_f79ae73f84db">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5b216544_88e1_48ee_9f07_3d84df2e8ed5">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_aaacd468_78bc_400a_949b_c09c6bf37a68">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_234066ac_1c5a_4c34_a2d7_30fb2ae52343">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_836a6bbb_40b4_4320_92d0_20ec5592cfb1"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_5dd0faa2_dc47_414e_bbd3_27752b3e534d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_862eff97_ee9d_4484_900b_c17d8c2c8f7b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_8e636743_6d52_4ed8_a695_cbf1977d9590">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d49acbd1_44d7_45ed_97ad_6c4fe6f88097">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_b6b2bdf4_f1c0_4d48_a1a1_59c0f1ea0445"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_43c22c23_32a4_4800_9b0a_807ee62fa2a0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_b6b2bdf4_f1c0_4d48_a1a1_59c0f1ea0445"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_53a2d83c_12b5_47c8_8520_b25391949486">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_364b09f9_716f_4246_b48d_bcbdd55ee0b0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_2559d541_1a4b_4a3a_9c76_418cf09d57c0"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_b2126bdd_7099_439c_a38d_10ac588ad996">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_2559d541_1a4b_4a3a_9c76_418cf09d57c0"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1ce1e2d2_f4ea_4688_b90a_cdeb13fb8655">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <hasSection rdf:resource="#Section_c3620073_989d_44d5_bc73_4881cf131224"/>
+  <assignedToTeacher rdf:resource="#Teacher_2559d541_1a4b_4a3a_9c76_418cf09d57c0"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_98800ac7_6ea2_4357_9075_af9f314f1dec">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4f5d0c62_49bd_4729_9003_bc3877224050">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6de55717_670b_4d5a_9cef_f01c873526c3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_965551d9_fc3d_456e_bd4e_1532da1844ec"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a67d3cf1_6683_4add_bd45_59e53b0c4125">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_965551d9_fc3d_456e_bd4e_1532da1844ec"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_081f3374_f105_418e_aebc_71d1ced4e046">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_965551d9_fc3d_456e_bd4e_1532da1844ec"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_176952da_76be_4a3d_8155_72c676c555ed">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_965551d9_fc3d_456e_bd4e_1532da1844ec"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_32202085_9b61_41d7_9927_1341814d9bc0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_308715a4_2d91_4fd8_a895_1e708e114cde">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ead9e0cf_604b_4d93_8e8f_cf10e3167d27">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6aff2910_d48a_498a_85c2_8e096760bcb3">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_f77a8b39_0dc1_4528_8cdc_3ac8b2007d32"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_508ae6d6_64d9_4718_83c9_f2eed7422ffd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_00616e91_604f_4017_aea2_59d9b02fe173"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e6712f6c_5b01_4d61_a573_4431546396a8">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_57010111_66cf_4a72_b56f_009f4b6d09e2">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_00616e91_604f_4017_aea2_59d9b02fe173"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9ded4d37_9a4b_4dcb_8e1a_1fa8904d10b7">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_889108d1_1a77_48e0_9ac0_1dcc1545ad8c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_49e14217_c9de_4332_96ba_f606c31c33a0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3bbe0fca_3670_4760_ae86_6102222abbd4">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_7ea2c38f_4e21_493b_b108_7efb350b2460">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_83be070d_93b6_418c_be79_161f984ecc1e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_50c4f7ea_28eb_46f9_ac8b_44e8cb9ffe3e">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_52f2f0ae_20a9_4e8e_b019_fe609da05356"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_78891ebe_4459_4f3f_a09c_dbd3d8daec23">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a278b6d5_5b6c_47e4_8952_ce79f9457023">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_36f18ee7_c58e_49b8_b275_6b5606f87d64">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6b25b7c0_4a73_4efd_ae60_782dadb2d8fd">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_978f88fa_aa0d_40a5_ae88_81c30a4a98cb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2979cf1c_ccb7_4160_a4b9_179566e60273">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ac9d82a6_d1e7_46cd_98f8_18ee0307355a">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3e4288dc_8215_4c0d_89fe_b3c51c7194f9">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_9ed80194_1374_4d9e_adc8_c1fa8978520c"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9d6cd4cc_dcb8_466f_9c5f_c13df0760dae">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_0339ee3e_319b_41ce_b716_40885fd941ad">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_fd07e2ce_d270_4045_adbf_2965e93b39b6">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_bd26ead8_cbfa_4639_b7c6_ba2ed4d9bead">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_eb18b960_747d_41f1_a1b8_df404a465586">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e984e705_267f_44ff_93ab_f7ce50221f09">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_925ff024_4820_401c_a800_f2580e1eac5b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_2559d541_1a4b_4a3a_9c76_418cf09d57c0"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2ba355d4_a555_471c_ab65_252ddd3cbb89">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_6de4bf67_b092_49fe_abe4_e2384e32ba67">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <hasSection rdf:resource="#Section_a05a7b4c_5967_4be8_a9f5_ed87fd6f228c"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e3fdc286_f9c1_43b0_a1ee_4eef9d60e8c6">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9f610cfb_60c0_4533_9692_96bc9e0fe90b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_0d76900c_5227_4349_a964_8aa0a2c4673b"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f9ec42ec_6f6f_41ea_9386_14271a0eb990">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_02441a50_432f_4208_b9f9_1d0207551e9e"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_dfe9b738_fb21_4cd6_b5bb_2c0f79e72d70">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_02441a50_432f_4208_b9f9_1d0207551e9e"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_3c0e9878_0905_42a5_819f_92ac45b4740d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_02441a50_432f_4208_b9f9_1d0207551e9e"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_04226da7_6da8_4114_8b52_e29df1f00b12">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_ebc4ebed_d229_4803_baf9_0ae6c9dd3d47"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_02441a50_432f_4208_b9f9_1d0207551e9e"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_88c934bf_b068_4708_8449_61acd94e36a0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_5c959f77_6e82_448c_8b80_365e66e12c44"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d4aac28f_da63_492d_85d4_8e4b053f5bcb">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_211cb29b_ba85_47a9_a241_e61070df5e09">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f21d966b_c89a_49ff_8ee6_39e8fbfefa5b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_217236ff_c2ff_41c3_96f5_1f3c977561f3"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1d13e787_b3c4_45d8_bd1b_1e9446b83ffa">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_00616e91_604f_4017_aea2_59d9b02fe173"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9842d3e6_c0ee_49fd_a3b7_58bc075b2504">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_15401bd3_2d33_43cb_aa5c_705c2c98e148"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_4d02134e_8c35_40c5_9690_13d7a677ee08">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_d45dd53f_fa08_457a_9004_92314beac206"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_00616e91_604f_4017_aea2_59d9b02fe173"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_685ee55d_a17b_4b1e_ac5e_84c9d3b0795f">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_97eb0526_770c_4a91_a8e8_80e6646d5563">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_94804418_a180_4daf_a4ac_e6df0dd10a7b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_2bb0f505_101b_4a1a_82f6_cc2f7932cd28">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_34f15918_038c_400c_a401_53a7363cd837"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_966f7c94_d4fc_4d3f_b00d_f9b77c1da696"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_0ab33c25_8f7c_4387_b7d2_aeb779501178">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f01ff5f9_6ef2_4023_9ea6_73ac84650a7d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_8b03adf3_aaa5_4082_959f_1855b3162cbe"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_790ec896_1240_4012_b5d7_06828e5567e0">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_fb270126_9f2f_4181_913d_e607c76f53ee"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_247aeae5_24f2_4a47_b450_3c2d55e88c56"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_ee250db0_6d95_421a_b374_09c4eda2eb2d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a32ac091_0b6a_47fa_8277_f9369d87ef01">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_a9053ed0_87ca_454c_82c4_e5353d550531">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e86a8d55_5e6e_4655_ab99_a57721f6a12c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_6cbaa4ba_9358_426a_bca0_f85e304dba36"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_69aed400_e4b4_4fb5_9498_a61afcdab493"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2e6a618f_af74_4fa0_9846_e290fb7cd4a0"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_aeb0f9b6_723a_4cc3_9e29_02d0a8656c9b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_69cf54ab_2682_4816_a64d_78ca870073ca">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f7562355_b888_489d_8ac1_15519dcbff62">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e27e71ac_5c00_4cb9_a2a2_f26a8d5cee3c"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9735674f_5207_4e17_8399_1c442c9b63fa">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_32483aeb_b4f8_4601_961a_17676c99a29b"/>
+  <assignedToRoom rdf:resource="#Room_d1a81e25_aa06_447d_90f3_977220d97cb3"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9931cf97_78f3_48d5_a02e_25721a70010d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_9f1923e9_07b8_4b27_bb02_d7a8fa5bb603">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_cddca617_38c2_4147_8ddf_dd8b803d51f8"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_d9e6c321_d8cd_4e14_ab22_058649f4f589">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_f104462c_8639_4b6d_ad25_9d79faf86771"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_d5de69ab_ff7a_4c46_b439_e154517c9203"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_e1943697_52ab_4c24_8ae8_eebaba4bcfef"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_81a48296_9b1e_4e74_b94d_fe121dc12a8b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_62f78ae1_2ae4_47a5_bf4e_d388901f2fd0"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_697aa7c0_76f2_40e4_9a94_ac872669b567">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_b6b2bdf4_f1c0_4d48_a1a1_59c0f1ea0445"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_1bc0f337_5934_4000_9639_de74f7f4ab3d">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_e997d540_62af_4d3a_9222_e7102ab60eaa"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_02430496_6497_4a27_a038_af8bb401253d"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_e7e2711b_202a_43b7_9f7e_ac383c74cb4b">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_2559d541_1a4b_4a3a_9c76_418cf09d57c0"/>
+  <assignedToRoom rdf:resource="#Room_ad644a2d_2905_40a3_9bb8_2ab26da6f7e0"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2933fb40_fbde_4891_a817_97a42b523f08"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_f520e590_bd09_43ce_a444_5e3d500098c2">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_c71ebb19_ac0f_4304_96fd_1a3fa5267020"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:NamedIndividual rdf:about="#ClassSession_91a88b23_bba9_4f18_8e9c_b226b5fb934c">
+  <rdf:type rdf:resource="#ClassSession"/>
+  <hasSubject rdf:resource="#Subject_c8f70e04_ea48_4fcf_8fd2_e2a2c3f00826"/>
+  <belongsToSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <hasSection rdf:resource="#Section_5458f952_bcf1_403e_898a_d3cf713bc9e5"/>
+  <assignedToTeacher rdf:resource="#Teacher_ee325860_1990_4bf7_84a3_742051c5bbf6"/>
+  <assignedToRoom rdf:resource="#Room_4a346d16_0d9a_4839_97c7_5312a3f259d6"/>
+  <hasTimeSlot rdf:resource="#TimeSlot_2a6587ff_f0f7_4ecb_be08_683879622abf"/>
+</owl:NamedIndividual>
+
+<owl:AllDisjointClasses>
+  <owl:members rdf:parseType="Collection">
+    <rdf:Description rdf:about="#NoRoomConflict"/>
+    <rdf:Description rdf:about="#NoSectionConflict"/>
+    <rdf:Description rdf:about="#NoTeacherConflict"/>
+    <rdf:Description rdf:about="#RoomCapacityConstraint"/>
+    <rdf:Description rdf:about="#RoomTypeConstraint"/>
+    <rdf:Description rdf:about="#TeacherAvailabilityConstraint"/>
+  </owl:members>
+</owl:AllDisjointClasses>
+
 <owl:AllDisjointClasses>
   <owl:members rdf:parseType="Collection">
     <rdf:Description rdf:about="#ClassSession"/>
@@ -9360,17 +11853,6 @@
     <rdf:Description rdf:about="#Subject"/>
     <rdf:Description rdf:about="#Teacher"/>
     <rdf:Description rdf:about="#TimeSlot"/>
-  </owl:members>
-</owl:AllDisjointClasses>
-
-<owl:AllDisjointClasses>
-  <owl:members rdf:parseType="Collection">
-    <rdf:Description rdf:about="#NoRoomConflict"/>
-    <rdf:Description rdf:about="#NoSectionConflict"/>
-    <rdf:Description rdf:about="#NoTeacherConflict"/>
-    <rdf:Description rdf:about="#RoomCapacityConstraint"/>
-    <rdf:Description rdf:about="#RoomTypeConstraint"/>
-    <rdf:Description rdf:about="#TeacherAvailabilityConstraint"/>
   </owl:members>
 </owl:AllDisjointClasses>
 

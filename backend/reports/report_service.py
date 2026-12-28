@@ -496,7 +496,6 @@ def _workload_rows(context):
             if session_timing.get(item.id)
         ), 2)
 
-        expected_hours = sum(expected_by_subject.values())
         expected_available = bool(expected_sections or expected_by_subject)
         expected_session_count = 0
         if expected_available:
@@ -512,8 +511,8 @@ def _workload_rows(context):
                         )
         weekly_limit = teacher.max_hours_per_week
         daily_limit = teacher.max_hours_per_day
-        min_threshold = getattr(teacher, "min_hours_per_week", None)
-        actual_hours = round(actual_minutes / 60, 2)
+        configured_min_threshold = getattr(teacher, "min_hours_per_week", None)
+        actual_hours = round(theory_hours + lab_hours + project_hours, 2)
 
         # Availability is determined ONLY from explicit leave, UnavailableSlot, or
         # imported faculty_availability records — never from empty timetable slots.
@@ -546,32 +545,31 @@ def _workload_rows(context):
             availability_status = "Availability data not provided"
             availability_detail = "No explicit availability or unavailability data supplied; empty slots indicate Free / No Class Assigned."
 
-        # Evidence-based workload status: never mark Underloaded without an explicit
-        # minimum institutional threshold, and never mark Workload Status as Unavailable.
-        if weekly_limit is not None and actual_hours > weekly_limit:
+        # The configured maximum is the workload reference when a faculty
+        # record has no separate minimum threshold.
+        if weekly_limit is None or weekly_limit <= 0:
+            status = "Cannot determine — workload threshold not provided."
+            workload_calculation = (
+                f"{actual_hours:g}h total ({theory_hours:g}h theory + {lab_hours:g}h lab + "
+                f"{project_hours:g}h project); configured maximum weekly workload not provided"
+            )
+        elif actual_hours > weekly_limit:
             status = "Overloaded"
             workload_calculation = (
-                f"{actual_hours:g}h > {weekly_limit}h documented weekly max "
+                f"{actual_hours:g}h > {weekly_limit}h configured weekly maximum "
                 f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
             )
-        elif min_threshold is not None and actual_hours < min_threshold:
+        elif actual_hours < weekly_limit:
             status = "Underloaded"
             workload_calculation = (
-                f"{actual_hours:g}h < {min_threshold}h documented weekly min "
-                f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
-            )
-        elif min_threshold is not None:
-            status = "Normal Load"
-            workload_calculation = (
-                f"{actual_hours:g}h meets documented range [{min_threshold}, {weekly_limit or 'unbounded'}]h "
+                f"{actual_hours:g}h < {weekly_limit}h configured weekly maximum "
                 f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
             )
         else:
-            status = "Cannot determine — workload threshold not provided."
+            status = "Normal Load"
             workload_calculation = (
-                f"{actual_hours:g}h total ({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project); "
-                f"documented max limit: {f'{weekly_limit}h' if weekly_limit is not None else 'not provided'}; "
-                "min threshold: not provided"
+                f"{actual_hours:g}h matches configured weekly maximum {weekly_limit}h "
+                f"({theory_hours:g}h theory + {lab_hours:g}h lab + {project_hours:g}h project)"
             )
 
         subject_ids = {
@@ -638,8 +636,15 @@ def _workload_rows(context):
             "lab_capability": any(s.requires_lab for s in (teacher.subjects or [])),
             "is_active": bool(teacher.user and teacher.user.is_active and not teacher.is_on_leave),
             "assigned_batches": sorted({(s.batch or "").strip() for s in assigned if (s.batch or "").strip()}),
-            "available_hours_per_week": round(max(0.0, (weekly_limit or 20) - actual_hours), 2),
-            "expected_hours_per_week": expected_hours if expected_available else None,
+            "available_hours_per_week": (
+                round(max(0.0, weekly_limit - actual_hours), 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
+            ),
+            "expected_hours_per_week": (
+                weekly_limit if weekly_limit is not None and weekly_limit > 0 else None
+            ),
+            "minimum_hours_per_week": configured_min_threshold,
+            "configured_minimum_hours_per_week": configured_min_threshold,
             "maximum_hours_per_week": weekly_limit,
             "maximum_hours_per_day": daily_limit,
             "is_on_leave": bool(teacher.is_on_leave),
@@ -677,17 +682,28 @@ def _workload_rows(context):
             "working_days": len(daily_sessions),
             "maximum_sessions_in_one_day": max(daily_sessions.values(), default=0),
             "remaining_expected_hours": (
-                round(expected_hours - actual_hours, 2) if expected_available else None
+                round(weekly_limit - actual_hours, 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
             ),
             "workload_difference": (
-                round(expected_hours - actual_hours, 2) if expected_available else None
+                round(weekly_limit - actual_hours, 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
             ),
             "workload_difference_hours": (
-                round(expected_hours - actual_hours, 2) if expected_available else None
+                round(weekly_limit - actual_hours, 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
             ),
             "unassigned_workload_hours": (
-                round(max(0, expected_hours - actual_hours), 2)
-                if expected_available else None
+                round(max(0, weekly_limit - actual_hours), 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
+            ),
+            "remaining_workload_hours": (
+                round(max(0, weekly_limit - actual_hours), 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
+            ),
+            "excess_workload_hours": (
+                round(max(0, actual_hours - weekly_limit), 2)
+                if weekly_limit is not None and weekly_limit > 0 else None
             ),
             "availability_status": availability_status,
             "availability_detail": availability_detail,

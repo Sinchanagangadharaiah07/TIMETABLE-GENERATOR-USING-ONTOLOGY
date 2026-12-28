@@ -1,4 +1,3 @@
-import hashlib
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt, jwt_required
@@ -74,14 +73,8 @@ def _batch_label(session):
     for label in ('A1', 'A2', 'B1', 'B2', 'B3'):
         if label in upper_name:
             return label
-    # Last resort only: no batch was imported and the section name doesn't encode one.
-    # Falls back to a *deterministic* label (md5, not Python's randomized hash()) so the
-    # same session always reports the same batch across restarts, but this is a guess -
-    # it should rarely trigger once uploads populate ClassSession.batch.
-    labels = ('B1', 'B2', 'B3')
-    fallback_key = str(session.id or section_name).encode('utf-8')
-    digest = int(hashlib.md5(fallback_key).hexdigest(), 16)
-    return labels[digest % len(labels)]
+    # Never invent a batch label. Section names such as A, B, and C are not batches.
+    return ''
 
 
 def _analytics(sessions):

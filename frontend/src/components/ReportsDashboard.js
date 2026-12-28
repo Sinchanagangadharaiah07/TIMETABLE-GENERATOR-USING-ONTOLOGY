@@ -3,8 +3,10 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
+  Area,
+  AreaChart,
   Legend,
+  Line,
   Pie,
   PieChart,
   PolarAngleAxis,
@@ -32,12 +34,45 @@ const STATUS_COLORS = {
   Optimal: '#16a34a',
   Overloaded: '#dc2626',
   'Cannot determine': '#64748b',
+  'Cannot Determine': '#64748b',
   Unavailable: '#94a3b8',
 };
 
 const formatNumber = (value, digits = 1) => (
   value == null || Number.isNaN(Number(value)) ? '-' : Number(value).toFixed(digits)
 );
+const formatWorkloadHours = (value) => {
+  if (value == null || Number.isNaN(Number(value))) return 'Not configured';
+  const number = Number(value);
+  return `${Number.isInteger(number) ? number : number.toFixed(1)} Hours`;
+};
+
+const getActualWorkloadHours = (row) => {
+  const componentFields = ['theory_hours', 'lab_hours', 'project_hours'];
+  if (componentFields.some((key) => row[key] != null)) {
+    return Number(componentFields.reduce((total, key) => total + (Number(row[key]) || 0), 0).toFixed(2));
+  }
+  return Number(row.actual_hours_per_week) || 0;
+};
+
+const getMaximumWorkloadHours = (row) => {
+  const value = Number(row.maximum_hours_per_week);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+const getWorkloadStatus = (row) => {
+  const maximum = getMaximumWorkloadHours(row);
+  if (maximum == null) return 'Cannot Determine';
+  const actual = getActualWorkloadHours(row);
+  if (actual > maximum) return 'Overloaded';
+  if (actual < maximum) return 'Underloaded';
+  return 'Normal Load';
+};
+
+const getRemainingWorkloadHours = (row) => {
+  const maximum = getMaximumWorkloadHours(row);
+  return maximum == null ? null : Number(Math.max(0, maximum - getActualWorkloadHours(row)).toFixed(2));
+};
 
 const preferredTimetable = (items) => (
   items.find((item) => item.is_active) || items[0] || null
@@ -72,6 +107,20 @@ const EmptyChart = ({ message = 'No timetable data is available for this chart.'
   <div className="report-chart-empty">{message}</div>
 );
 
+const FacultyWorkloadTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  return (
+    <div className="report-workload-tooltip">
+      <strong>{label}</strong>
+      <span>Assigned hours: {formatNumber(row.Actual)} h/week</span>
+      <span>Status: {row.status}</span>
+      {row.Minimum != null ? <span>Minimum threshold: {formatNumber(row.Minimum)} h</span> : null}
+      {row.Maximum != null ? <span>Maximum limit: {formatNumber(row.Maximum)} h</span> : null}
+    </div>
+  );
+};
+
 function WorkloadReport({ report, selectedFacultyId, onSelectFaculty, onDownloadFaculty }) {
   const rows = report?.faculty || [];
   const [search, setSearch] = useState('');
@@ -93,161 +142,123 @@ function WorkloadReport({ report, selectedFacultyId, onSelectFaculty, onDownload
     Lab: row.lab_hours,
     Project: row.project_hours || 0,
   }));
+  const totalWorkload = rows.map((row) => ({
+    name: row.faculty_name,
+    Actual: getActualWorkloadHours(row),
+    Minimum: row.minimum_hours_per_week == null ? null : Number(row.minimum_hours_per_week),
+    Maximum: getMaximumWorkloadHours(row),
+    status: getWorkloadStatus(row),
+  }));
+  const workloadStatusLegend = [
+    { label: 'Underloaded', matches: ['Underloaded'] },
+    { label: 'Normal Load', matches: ['Normal Load', 'Optimal'] },
+    { label: 'Overloaded', matches: ['Overloaded'] },
+    { label: 'Cannot Determine', matches: ['Cannot Determine'] },
+  ].map((category) => ({
+    ...category,
+    color: STATUS_COLORS[category.label],
+    count: totalWorkload.filter((item) => category.matches.includes(item.status)).length,
+  }));
   const statusData = Object.entries(report?.workload_status_distribution || {}).map(([name, value]) => ({
     name,
     value,
   }));
 
   if (selectedFaculty) {
+    const workloadStatusLabel = getWorkloadStatus(selectedFaculty);
+    const actualHours = getActualWorkloadHours(selectedFaculty);
+    const maximumHours = getMaximumWorkloadHours(selectedFaculty);
+    const workloadStatusClass = workloadStatusLabel === 'Underloaded'
+      ? 'underloaded'
+      : workloadStatusLabel === 'Normal Load'
+        ? 'normal-load'
+        : workloadStatusLabel === 'Overloaded'
+          ? 'overloaded'
+          : 'cannot-determine';
+    const clashCount = (selectedFaculty.violations || []).filter((violation) => (
+      /conflict|clash/i.test(violation.constraint || '')
+    )).length;
+
     return (
       <section className="report-panel faculty-detail-panel">
-        <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        <div className="faculty-report-toolbar">
+          <h3>Faculty Workload Report</h3>
           <button type="button" className="btn-secondary" onClick={() => onSelectFaculty('')}>
             <FiArrowLeft /> Back to All Faculty
           </button>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn-secondary" onClick={() => onDownloadFaculty(selectedFaculty)}>
-              <FiDownload /> Download Report (PDF)
-            </button>
+          <button type="button" className="btn-secondary" onClick={() => onDownloadFaculty(selectedFaculty)}>
+            <FiDownload /> Download PDF
+          </button>
+        </div>
+
+        <div className="faculty-report-identity">
+          <div className="faculty-report-avatar" aria-hidden="true">
+            {(selectedFaculty.faculty_name || 'Faculty').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+          </div>
+          <div>
+            <h3>{selectedFaculty.faculty_name}</h3>
+            <p>
+              <span>ID <strong>{selectedFaculty.employee_id || '-'}</strong></span>
+              <span>{selectedFaculty.designation || 'Faculty'}</span>
+              <span>{selectedFaculty.department || '-'}</span>
+            </p>
+          </div>
+          <div className="faculty-report-statuses">
+            <span className={`report-status ${workloadStatusClass}`}>{workloadStatusLabel}</span>
+            <span className="report-status availability-status">{selectedFaculty.availability_status || 'Availability not provided'}</span>
           </div>
         </div>
 
-        <div className="report-panel-heading">
-          <h3>{selectedFaculty.faculty_name}</h3>
-          <p>
-            Faculty ID: <strong>{selectedFaculty.employee_id || '-'}</strong>
-            {' · '}{selectedFaculty.designation || 'Faculty'}
-            {' · '}{selectedFaculty.department || '-'}
-            {' · '}Status: <span className={`report-status ${selectedFaculty.workload_status.toLowerCase()}`}>{selectedFaculty.workload_status}</span>
-          </p>
+        <div className="report-summary-grid faculty-report-summary-grid">
+          <ReportCard label="Expected weekly hours" value={formatWorkloadHours(maximumHours)} tone="purple" />
+          <ReportCard label="Actual assigned hours" value={formatWorkloadHours(actualHours)} />
+          <ReportCard label="Theory hours" value={formatWorkloadHours(selectedFaculty.theory_hours)} tone="blue" />
+          <ReportCard label="Lab hours" value={formatWorkloadHours(selectedFaculty.lab_hours)} tone="amber" />
+          <ReportCard label="Project hours" value={formatWorkloadHours(selectedFaculty.project_hours)} tone="green" />
+          <ReportCard label="Remaining workload hours" value={formatWorkloadHours(getRemainingWorkloadHours(selectedFaculty))} tone="red" />
         </div>
 
-        <div className="report-summary-grid" style={{ marginBottom: 16 }}>
-          <ReportCard label="Expected weekly hours" value={formatNumber(selectedFaculty.expected_hours_per_week)} detail="Hours/week" tone="purple" />
-          <ReportCard label="Actual weekly hours" value={formatNumber(selectedFaculty.actual_hours_per_week)} detail={`${selectedFaculty.teaching_periods} teaching periods`} />
-          <ReportCard label="Theory sessions" value={selectedFaculty.theory_sessions} detail={`${formatNumber(selectedFaculty.theory_hours)} h`} tone="blue" />
-          <ReportCard label="Lab sessions" value={selectedFaculty.lab_sessions} detail={`${formatNumber(selectedFaculty.lab_hours)} h`} tone="amber" />
-          <ReportCard label="Available hours" value={formatNumber(selectedFaculty.available_hours_per_week)} detail={`Max ${formatNumber(selectedFaculty.maximum_hours_per_week)} h/week`} tone="green" />
-          <ReportCard label="Unallocated hours" value={formatNumber(selectedFaculty.unassigned_workload_hours)} detail="Remaining expected" tone="red" />
-        </div>
-
-        <div className="faculty-detail-columns">
-          <div>
-            <h4>Assigned subjects ({selectedFaculty.assigned_subjects.length})</h4>
-            <ul>{selectedFaculty.assigned_subjects.map((subject) => (
-              <li key={subject.id}>{subject.code} · {subject.name}</li>
-            ))}</ul>
-            {!selectedFaculty.assigned_subjects.length ? <p>None recorded.</p> : null}
-
-            <h4>Assigned sections &amp; batches</h4>
-            <ul>{selectedFaculty.assigned_sections.map((section) => (
-              <li key={section.id}>{section.name}</li>
-            ))}</ul>
-            {!selectedFaculty.assigned_sections.length ? <p>None recorded.</p> : null}
-            {(selectedFaculty.assigned_batches || []).length ? (
-              <p><strong>Batches handled:</strong> {selectedFaculty.assigned_batches.join(', ')}</p>
-            ) : null}
-
-            <h4>Availability &amp; Workload Verification</h4>
-            <p>
-              <strong>Availability Status:</strong> {selectedFaculty.availability_status || 'Availability data not provided'}
-              {selectedFaculty.availability_detail ? ` — ${selectedFaculty.availability_detail}` : ''}
-            </p>
-            <p>
-              <strong>Workload Status:</strong> {selectedFaculty.workload_status}
-              {selectedFaculty.workload_calculation ? ` (${selectedFaculty.workload_calculation})` : ''}
-            </p>
-            {selectedFaculty.unavailable_slots.length ? (
-              <ul>{selectedFaculty.unavailable_slots.map((slot, index) => (
-                <li key={`${slot.day}-${slot.start_time}-${index}`}>
-                  {slot.day} {slot.start_time}–{slot.end_time}{slot.reason ? ` · ${slot.reason}` : ''}
-                </li>
-              ))}</ul>
-            ) : null}
-          </div>
-
-          <div>
-            <h4>Weekly timetable</h4>
-            <div className="report-table-scroll">
-              <table className="report-table">
-                <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Section</th><th>Room</th><th>Type</th></tr></thead>
-                <tbody>
-                  {selectedFaculty.daily_timetable.map((item) => (
-                    <tr key={item.session_id}>
-                      <td>{item.day}</td><td>{item.start_time}–{item.end_time}</td>
-                      <td>{item.subject_code} · {item.subject}</td><td>{item.section}</td>
-                      <td>{item.room || '-'}</td>
-                      <td>{item.is_lab ? `Lab (${item.batch || '-'})` : 'Theory'}</td>
-                    </tr>
-                  ))}
-                  {!selectedFaculty.daily_timetable.length ? (
-                    <tr><td colSpan="6">No sessions are scheduled in this timetable.</td></tr>
-                  ) : null}
-                </tbody>
-              </table>
+        <div className="faculty-assignment-grid">
+          <section className="faculty-assignment-card">
+            <h4>Assigned subjects <span>{(selectedFaculty.assigned_subjects || []).length}</span></h4>
+            <div className="faculty-assignment-chips">
+              {(selectedFaculty.assigned_subjects || []).map((subject) => (
+                <span key={subject.id}>{subject.code ? `${subject.code} · ` : ''}{subject.name}</span>
+              ))}
+              {!selectedFaculty.assigned_subjects?.length ? <small>None recorded</small> : null}
             </div>
-          </div>
+          </section>
+          <section className="faculty-assignment-card">
+            <h4>Assigned sections <span>{(selectedFaculty.assigned_sections || []).length}</span></h4>
+            <div className="faculty-assignment-chips">
+              {(selectedFaculty.assigned_sections || []).map((section) => <span key={section.id}>{section.name}</span>)}
+              {!selectedFaculty.assigned_sections?.length ? <small>None recorded</small> : null}
+            </div>
+          </section>
         </div>
 
-        <h4>Detected timetable clashes &amp; violations ({selectedFaculty.violations.length})</h4>
-        {selectedFaculty.violations.length ? (
-          <ul className="report-violation-list">
-            {selectedFaculty.violations.map((item) => (
-              <li key={item.id}><strong>{item.constraint}:</strong> {item.explanation} <span>{item.recommended_correction}</span></li>
-            ))}
-          </ul>
-        ) : <p>No timetable clashes or violations detected for this faculty member.</p>}
+        <div className={`faculty-clash-summary${clashCount ? ' has-clashes' : ''}`}>
+          <span className="faculty-clash-icon" aria-hidden="true">!</span>
+          <span className="faculty-clash-label">Total Timetable Clashes</span>
+          <strong>{clashCount}</strong>
+          <span className="faculty-clash-result">{clashCount ? 'Clashes need attention' : 'No Clashes Detected'}</span>
+        </div>
       </section>
     );
   }
 
   return (
     <>
-      <div className="report-summary-grid">
-        <ReportCard label="Faculty in report" value={report?.summary?.faculty_count ?? 0} />
-        <ReportCard label="Underloaded" value={report?.summary?.underloaded ?? 0} tone="amber" />
-        <ReportCard label="Normal Load" value={report?.summary?.normal_load ?? report?.summary?.optimal ?? 0} tone="green" />
-        <ReportCard label="Overloaded" value={report?.summary?.overloaded ?? 0} tone="red" />
-        <ReportCard label="Cannot Determine" value={report?.summary?.cannot_determine ?? 0} tone="purple" />
-        <ReportCard label="Assigned teaching hours" value={formatNumber(report?.summary?.actual_hours)} detail="Faculty hours/week" tone="blue" />
+      <div className="report-summary-grid workload-status-summary">
+        {workloadStatusLegend.map((category) => (
+          <ReportCard
+            key={category.label}
+            label={category.label}
+            value={category.count}
+            tone={category.label === 'Underloaded' ? 'amber' : category.label === 'Normal Load' ? 'green' : category.label === 'Overloaded' ? 'red' : 'purple'}
+          />
+        ))}
       </div>
-
-      <section className="report-panel report-table-panel">
-        <div className="report-panel-heading">
-          <h3>Faculty Availability &amp; Workload Report</h3>
-          <p>Calculated across all active semesters, sections, batches, co-teaching assignments, and 2-hour lab/project blocks.</p>
-        </div>
-        <div className="report-table-scroll">
-          <table className="report-table">
-            <thead>
-              <tr>
-                <th>Faculty Name</th>
-                <th>Theory Hours</th>
-                <th>Lab Hours</th>
-                <th>Project / Other Hours</th>
-                <th>Total Weekly Hours</th>
-                <th>Availability Status</th>
-                <th>Workload Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRows.map((row) => (
-                <tr key={row.faculty_id}>
-                  <td>{row.faculty_name}</td>
-                  <td>{formatNumber(row.theory_hours)}</td>
-                  <td>{formatNumber(row.lab_hours)}</td>
-                  <td>{formatNumber(row.project_hours ?? 0)}</td>
-                  <td><strong>{formatNumber(row.actual_hours_per_week)}</strong></td>
-                  <td>{row.availability_status || 'Availability data not provided'}</td>
-                  <td>{row.workload_status}{row.workload_calculation ? ` (${row.workload_calculation})` : ''}</td>
-                </tr>
-              ))}
-              {!filteredRows.length ? <tr><td colSpan="7">No faculty records match the current filter.</td></tr> : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <div className="report-chart-grid">
         <ChartPanel title="Theory vs laboratory hours" subtitle="Teaching frequency (hours/week) by faculty">
           {theoryLab.length ? (
@@ -267,20 +278,52 @@ function WorkloadReport({ report, selectedFacultyId, onSelectFaculty, onDownload
             </div>
           ) : <EmptyChart />}
         </ChartPanel>
-        <ChartPanel title="Workload status frequency" subtitle="Faculty count across workload status categories">
-          {statusData.some((item) => item.value > 0) ? (
-            <ResponsiveContainer width="100%" height={290}>
-              <PieChart>
-                <Pie data={statusData} dataKey="value" nameKey="name" outerRadius={100} label>
-                  {statusData.map((item) => (
-                    <Cell key={item.name} fill={STATUS_COLORS[item.name] || '#94a3b8'} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : <EmptyChart message="No comparable faculty workloads are available." />}
+        <ChartPanel title="Faculty Total Weekly Workload" subtitle="Assigned hours against minimum and maximum workload thresholds">
+          {totalWorkload.length ? (
+            <>
+              <div className="report-workload-area-scroll">
+                <div style={{ width: `${Math.max(640, totalWorkload.length * 58)}px`, height: 340 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={totalWorkload} margin={{ top: 10, right: 18, bottom: 8, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" interval={0} angle={-45} textAnchor="end" height={92} tick={{ fontSize: 10 }} />
+                      <YAxis type="number" unit=" h" width={62} label={{ value: 'Total assigned teaching hours / week', angle: -90, position: 'insideLeft', style: { fill: '#64748b', fontSize: 10 } }} />
+                      <Tooltip content={<FacultyWorkloadTooltip />} />
+                      <Legend />
+                      <Area
+                        dataKey="Actual"
+                        name="Assigned hours"
+                        type="monotone"
+                        stroke="#2563eb"
+                        strokeWidth={2.5}
+                        fill="#93c5fd"
+                        fillOpacity={0.32}
+                        activeDot={{ r: 6, stroke: '#ffffff', strokeWidth: 2 }}
+                        dot={(props) => (
+                          <circle
+                            key={`workload-dot-${props.index}`}
+                            cx={props.cx}
+                            cy={props.cy}
+                            r={3.5}
+                            fill={STATUS_COLORS[totalWorkload[props.index]?.status || props.payload?.status] || '#64748b'}
+                            stroke="#ffffff"
+                            strokeWidth={1.5}
+                          />
+                        )}
+                      />
+                      <Line dataKey="Minimum" name="Minimum threshold" type="linear" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="5 4" dot={false} activeDot={false} connectNulls={false} />
+                      <Line dataKey="Maximum" name="Maximum limit" type="linear" stroke="#0f766e" strokeWidth={1.5} strokeDasharray="5 4" dot={false} activeDot={false} connectNulls={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+              <div className="report-workload-legend" aria-label="Workload status colours">
+                {workloadStatusLegend.map((category) => (
+                  <span key={category.label}><i style={{ background: category.color }} />{category.label} <b>({category.count})</b></span>
+                ))}
+              </div>
+            </>
+          ) : <EmptyChart message="No faculty workload data is available." />}
         </ChartPanel>
       </div>
 
@@ -324,11 +367,11 @@ function WorkloadReport({ report, selectedFacultyId, onSelectFaculty, onDownload
                     </div>
                     <div style={{ fontSize: '0.82rem', color: '#475569' }}>{row.department || '-'}</div>
                   </div>
-                  <span className={`report-status ${row.workload_status.toLowerCase()}`}>{row.workload_status}</span>
+                  <span className={`report-status ${getWorkloadStatus(row).toLowerCase().replaceAll(' ', '-')}`}>{getWorkloadStatus(row)}</span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12, padding: '8px 10px', background: '#f8fafc', borderRadius: 8, fontSize: '0.82rem' }}>
-                  <div><span style={{ color: '#64748b', display: 'block' }}>Weekly Hrs</span><strong>{formatNumber(row.actual_hours_per_week)}h</strong></div>
+                  <div><span style={{ color: '#64748b', display: 'block' }}>Weekly Hrs</span><strong>{formatNumber(getActualWorkloadHours(row))}h</strong></div>
                   <div><span style={{ color: '#64748b', display: 'block' }}>Theory</span><strong>{row.theory_sessions}</strong></div>
                   <div><span style={{ color: '#64748b', display: 'block' }}>Labs</span><strong>{row.lab_sessions}</strong></div>
                 </div>
